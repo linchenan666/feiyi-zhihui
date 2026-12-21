@@ -1811,102 +1811,163 @@
   }
 
 
-  /* ================= GRAPH ================= */
+  /* ================= GRAPH · 非遗星谱 ================= */
+  /* 构图规则（2026-12 重做）：
+     · 中心留白，6 个门类作为宿星按 60° 等分在 R206 环上；
+     · 每类项目在其外侧两层扇形展开（R268 / R332），同市相邻；
+     · 13 个地市按 HENAN_CITIES 的真实地理方位角外推至 R392/R412，形成有地理感的方位刻度环；
+     · 所有标签沿径向朝外排布（text-anchor 随角度切换），天然避让，不靠 hideOverlap；
+     · 连线分三层：簇内（门类色）、地市（极淡金）、亲缘（金色弧线）。 */
+
+var G_W = 1440, G_H = 900, G_CX = 720, G_CY = 470;
+  var G_KX = 1.40, G_KY = 0.88;                 /* 横向椭圆：贴合 16:10 画布，填满视野 */
+  var G_R_CAT = 196, G_R_ITEM = 356;
+  var G_R_CITY = 430, G_R_CITY_ALT = 446;
+  var G_R_ARC = 372;                            /* 门类扇区弧半径 */
+  var G_R_BAND_IN = 344, G_R_BAND_OUT = 374;    /* 门类扇形（花瓣）内外半径 */
+
+  /* 极坐标 → 椭圆画布坐标 */
+  function gPt(a, r) {
+    var rad = a * Math.PI / 180;
+    return { x: G_CX + Math.cos(rad) * r * G_KX,
+             y: G_CY + Math.sin(rad) * r * G_KY, a: a };
+  }
+
+  var CAT_TONE = {
+    "戏曲": "#D9564A", "曲艺": "#C99A45", "技艺": "#A8708A",
+    "美术": "#78A09C", "体育": "#8AA37F", "民俗": "#E08B44"
+  };
+
   function buildGraph() {
     var nodes = [], edges = [], nodeMap = {};
-    function addNode(id, label, type, color, r) {
-      nodes.push({ id: id, label: label, type: type, color: color, r: r || 5 });
-      nodeMap[id] = nodes.length - 1;
-    }
+    function addNode(o) { nodes.push(o); nodeMap[o.id] = nodes.length - 1; }
     byId.forEach(function (it) {
-      addNode(it.id, it.name, "item", CAT_COLOR[it.category] || "#B03A2E", 5);
+      addNode({ id: it.id, label: it.name, type: "item", cat: it.category, region: it.region,
+                color: CAT_TONE[it.category] || "#D9564A" });
     });
     cats.forEach(function (c) {
-      addNode("cat:" + c.id, c.label, "cat", "#8A8272", 11);
+      addNode({ id: "cat:" + c.id, label: c.label, type: "cat", cat: c.id,
+                color: CAT_TONE[c.id] || "#D9564A" });
     });
     Object.keys(cities).forEach(function (ck) {
-      addNode("city:" + ck, ck, "city", "#A9A08C", 3.4);
+      addNode({ id: "city:" + ck, label: ck, type: "city", color: "#C9A45C" });
     });
     function edge(a, b, w) { edges.push({ a: nodeMap[a], b: nodeMap[b], w: w || 1 }); }
     byId.forEach(function (it) {
-      edge(it.id, "cat:" + it.category, 1.2);
-      edge(it.id, "city:" + it.region, 1.2);
+      edge(it.id, "cat:" + it.category, 1);
+      edge(it.id, "city:" + it.region, 2);
     });
     Object.keys(kin).forEach(function (a) {
-      kin[a].forEach(function (b) { if (a < b) edge(a, b, 2); });
+      kin[a].forEach(function (b) { if (a < b) edge(a, b, 3); });
     });
     return { nodes: nodes, edges: edges };
   }
 
-  function layoutGraph(nodes, edges) {
-    var n = nodes.length;
-    var W = 1000, H = 540, CX = W / 2, CY = H / 2;
-    /* 门类扇区：6 类各占 60°，项目在所属扇区内均匀分布 */
-    var catIdx = {};
-    nodes.forEach(function (nd) { if (nd.type === "item" && !(nd.cat in catIdx)) catIdx[nd.cat] = 0; });
-    var catKeys = Object.keys(catIdx), sec = 2 * Math.PI / Math.max(catKeys.length, 1);
-    var cnt = {}, idx = {};
-    nodes.forEach(function (nd) {
-      if (nd.type === "item") { cnt[nd.cat] = (cnt[nd.cat] || 0) + 1; }
+  function spreadAngle(n, span) {
+    if (n <= 1) return [0];
+    var out = [], i;
+    for (i = 0; i < n; i++) out.push(-span + (2 * span) * i / (n - 1));
+    return out;
+  }
+
+  /* 椭圆上按屏幕弧长均分角度：左右两侧的弧长被压短，直接用角度均分会挤成一竖列 */
+  function arcSpread(mid, half, n) {
+    if (n <= 1) return [mid];
+    var N = 200, seg = (2 * half) * Math.PI / 180 / N;
+    var cum = [0], i, prev = mid - half, sum = 0;
+    for (i = 1; i <= N; i++) {
+      var a = mid - half + (2 * half) * i / N;
+      var am = (a + prev) / 2 * Math.PI / 180;
+      var v = Math.sqrt(Math.pow(G_KX * Math.cos(am), 2) + Math.pow(G_KY * Math.sin(am), 2));
+      sum += v * seg; cum.push(sum); prev = a;
+    }
+    var out = [], j;
+    for (j = 0; j < n; j++) {
+      var target = sum * (j + 0.5) / n, lo = 0, hi = N;
+      while (lo < hi) { var mid2 = (lo + hi) >> 1; if (cum[mid2] < target) lo = mid2 + 1; else hi = mid2; }
+      var k = Math.max(1, lo);
+      var t2 = (target - cum[k - 1]) / Math.max(1e-6, cum[k] - cum[k - 1]);
+      out.push(mid - half + (2 * half) * (k - 1 + t2) / N);
+    }
+    return out;
+  }
+
+  function layoutGraph(nodes) {
+    var pos = new Array(nodes.length), deg2rad = Math.PI / 180;
+
+    /* —— 项目按门类归组 —— */
+    var groups = {};
+    nodes.forEach(function (nd, k) {
+      if (nd.type === "item") { (groups[nd.cat] = groups[nd.cat] || []).push(k); }
     });
-    nodes.forEach(function (nd) {
-      if (nd.type === "item") {
-        var ci = catKeys.indexOf(nd.cat);
-        var j = idx[nd.cat] = (idx[nd.cat] || 0);
-        var half = Math.max(cnt[nd.cat] - 1, 1) / 2;
-        var off = (j - half) * (sec * 0.62) / Math.max(cnt[nd.cat], 1);
-        catIdx[nd.cat + "_" + nd.id] = ci * sec + off;
-      }
+
+    /* —— 门类扇区按项目数加权：项目多的门类分到更宽的弧度，避免标签互撞 —— */
+    var catOrder = cats.map(function (c) { return c.id; }).filter(function (c) { return groups[c]; });
+    var total = 0;
+    catOrder.forEach(function (c) { total += groups[c].length; });
+    var GAP = 7;                                   /* 门类之间留白 */
+    var usable = 360 - GAP * catOrder.length;
+    var catBase = {}, cursor = -90;                /* 从正上起顺时针 */
+    catOrder.forEach(function (c) {
+      var span = usable * groups[c].length / total;
+      catBase[c] = { mid: cursor + span / 2, span: span };
+      cursor += span + GAP;
     });
-    var pos = nodes.map(function (nd, i) {
-      var rr = nd.type === "city" ? 102 : nd.type === "cat" ? 76 : 54;
-      var a;
-      if (nd.type === "item") {
-        a = catIdx[nd.cat + "_" + nd.id] !== undefined ? catIdx[nd.cat + "_" + nd.id] : (i / n * Math.PI * 2);
-      } else {
-        a = (i / n * Math.PI * 2) + 0.26;
-      }
-      return { x: CX + Math.cos(a) * rr, y: CY + Math.sin(a) * rr, vx: 0, vy: 0 };
+
+    /* —— 项目：扇区内单层均分，标签沿径向朝外 —— */
+    catOrder.forEach(function (cat) {
+      var idxs = groups[cat].slice();
+      idxs.sort(function (a, b) {
+        var ra = nodes[a].region, rb = nodes[b].region;
+        return ra === rb ? 0 : (ra < rb ? -1 : 1);
+      });
+      var cfg = catBase[cat];
+      var half = cfg.span * 0.42;                  /* 段内两侧留边，项目不贴门类徽章 */
+      var arr = arcSpread(cfg.mid, half, idxs.length);
+      idxs.forEach(function (ni, j) {
+        pos[ni] = gPt(arr[j], G_R_ITEM);
+      });
     });
-    function lab(nd) { return Math.max(nd.label.length * 1.8, 10); }
-    function iter() {
-      var i, j, dx, dy, d2, d, fx, fy;
-      /* 斥力：按节点占用面积（圆 + 文字宽）计算，标签不重叠 */
-      for (i = 0; i < n; i++) {
-        for (j = i + 1; j < n; j++) {
-          dx = pos[j].x - pos[i].x; dy = pos[j].y - pos[i].y;
-          d2 = Math.max(dx * dx + dy * dy, 1);
-          var R = lab(nodes[i]) + lab(nodes[j]);
-          var rep = R * R * 1.8 / d2;
-          d = Math.sqrt(d2);
-          fx = dx / d * rep; fy = dy / d * rep;
-          pos[i].vx -= fx; pos[i].vy -= fy; pos[j].vx += fx; pos[j].vy += fy;
+
+    /* —— 地市：真实方位角 + 角度松弛 —— */
+    var cityArr = [];
+    nodes.forEach(function (nd, k) {
+      if (nd.type !== "city") return;
+      var c = cities[nd.label] || { x: 50, y: 50 };
+      cityArr.push({ k: k, a: Math.atan2(c.y - 50, c.x - 50) / deg2rad });
+    });
+    cityArr.sort(function (p, q) { return p.a - q.a; });
+    var MIN = 12;
+    for (var it = 0; it < 120; it++) {
+      var moved = false;
+      for (var i = 0; i < cityArr.length; i++) {
+        var j = (i + 1) % cityArr.length;
+        var d = cityArr[j].a - cityArr[i].a;
+        if (d < 0) d += 360;
+        if (d < MIN) {
+          var push = (MIN - d) / 2;
+          cityArr[i].a -= push; cityArr[j].a += push; moved = true;
         }
       }
-      /* 弹簧：亲缘短且强，门类/地域连线松弛 */
-      edges.forEach(function (e) {
-        var a = pos[e.a], b = pos[e.b];
-        dx = b.x - a.x; dy = b.y - a.y;
-        d = Math.max(Math.sqrt(dx * dx + dy * dy), .5);
-        var rest = e.w >= 2 ? 9 : 15;
-        var k = (d - rest) * 0.05 * e.w;
-        fx = dx / d * k; fy = dy / d * k;
-        a.vx += fx; a.vy += fy; b.vx -= fx; b.vy -= fy;
-      });
-      /* 中心引力 + 类型分环：项目内环 / 门类中环 / 地市外环 */
-      for (i = 0; i < n; i++) {
-        var nd = nodes[i], p = pos[i];
-        var targetR = nd.type === "item" ? 54 : nd.type === "cat" ? 76 : 102;
-        var ang = Math.atan2(p.y - CY, p.x - CX);
-        var tx = CX + Math.cos(ang) * targetR, ty = CY + Math.sin(ang) * targetR;
-        p.vx += (tx - p.x) * 0.016;
-        p.vy += (ty - p.y) * 0.016;
-        p.vx *= 0.7; p.vy *= 0.7;
-        p.x += p.vx; p.y += p.vy;
-      }
+      if (!moved) break;
     }
-    for (var t = 0; t < 420; t++) iter();
+    cityArr.forEach(function (o, j) {
+      pos[o.k] = gPt(o.a, (j % 2 === 0) ? G_R_CITY : G_R_CITY_ALT);
+    });
+
+    /* —— 门类 —— */
+    nodes.forEach(function (nd, k) {
+      if (nd.type !== "cat") return;
+      pos[k] = gPt((catBase[nd.cat] || { mid: -90 }).mid, G_R_CAT);
+    });
+
+    pos.__cat = catBase;
     return pos;
+  }
+
+  function gAnchor(deg) {
+    var c = Math.cos(deg * Math.PI / 180);
+    return c > 0.34 ? "start" : (c < -0.34 ? "end" : "middle");
   }
 
   function renderGraph() {
@@ -1916,21 +1977,35 @@
         '<div class="section-head rv">' +
           '<div class="kicker">03 · 知识图谱</div>' +
           '<h2 class="section-title">一张网，看懂非遗的关联</h2>' +
-          '<p class="section-sub">项目连着门类与地域，门类与地域之间又有亲缘——悬停任意节点，看它牵动谁；点击项目节点进入详情。</p>' +
+          '<p class="section-sub">六门类为宿、二十五项为星、十三地为刻度——悬停任意节点看它牵动谁，点击星点进入详情。</p>' +
         '</div>' +
         '<div class="graph-stage rv" style="--d:.1s" id="graph-stage">' +
-          '<div class="graph-legend">' +
-            cats.map(function (c) { return '<span class="lg"><i style="background:' + CAT_COLOR[c.id] + '"></i>' + c.label + '</span>'; }).join("") +
-            '<span class="lg sep"><span class="ln-k"></span>亲缘</span>' +
-            '<span class="lg sep"><span class="ln-c"></span>地域·门类</span>' +
-            '<span class="graph-meta">' + byId.length + ' 项招牌 · ' + cats.length + ' 大门类 · ' + Object.keys(cities).length + ' 地市 · ' + Object.keys(kin).length + ' 组亲缘</span>' +
+          '<div class="graph-bar">' +
+            '<div class="graph-legend">' +
+              cats.map(function (c) {
+                return '<span class="lg"><i style="background:' + (CAT_TONE[c.id] || "#D9564A") + '"></i>' + c.label + '</span>';
+              }).join("") +
+              '<span class="lg sep"><span class="ln-k"></span>亲缘</span>' +
+              '<span class="lg sep"><span class="ln-d"></span>地市</span>' +
+            '</div>' +
+            '<div class="graph-meta">' +
+              '<span><b>' + byId.length + '</b>项招牌</span>' +
+              '<span><b>' + cats.length + '</b>门类</span>' +
+              '<span><b>' + Object.keys(cities).length + '</b>地市</span>' +
+              '<span><b>' + Object.keys(kin).length + '</b>组亲缘</span>' +
+            '</div>' +
           '</div>' +
           '<div class="graph-zoom" aria-label="图谱缩放">' +
-            '<button class="gz-out" title="缩小">−</button>' +
-            '<button class="gz-in" title="放大">+</button>' +
-            '<button class="gz-r" title="复位">↻</button>' +
+            '<button class="gz-out" type="button" title="缩小">−</button>' +
+            '<button class="gz-in" type="button" title="放大">+</button>' +
+            '<button class="gz-r" type="button" title="复位">↻</button>' +
           '</div>' +
-          '<span class="hint">悬停节点 · 点亮关联 · 点击进入详情</span>' +
+          '<span class="graph-status" id="graph-status">悬停节点 · 看它牵动谁</span>' +
+        '</div>' +
+        '<div class="graph-guide rv" style="--d:.16s">' +
+          '<div class="gg"><b>点的大小</b><span>按亲缘条数分级，星越大牵连越广</span></div>' +
+          '<div class="gg"><b>同色弧线</b><span>同一门类的相邻项目连成一条星座链</span></div>' +
+          '<div class="gg"><b>外圈菱形</b><span>十三地市按真实方位角排布，非等分</span></div>' +
         '</div>' +
       '</div>';
     drawGraph();
@@ -1938,128 +2013,353 @@
   }
 
   var _graphCache = null;
+
   function drawGraph() {
     var stage = $("#graph-stage");
     if (!stage) return;
     if (!_graphCache) _graphCache = { G: buildGraph(), pos: null };
     var G = _graphCache.G;
-    var pos = _graphCache.pos || layoutGraph(G.nodes, G.edges);
-    _graphCache.pos = pos;
-    var nodeList = G.nodes.map(function (nd, i) {
+    if (!_graphCache.pos) _graphCache.pos = layoutGraph(G.nodes);
+    var pos = _graphCache.pos;
+
+    var catCount = {};
+    G.nodes.forEach(function (nd) { if (nd.type === "item") catCount[nd.cat] = (catCount[nd.cat] || 0) + 1; });
+
+    /* 主星分级：亲缘越多，星点越大；没有亲缘的收成微星，画面才有主次 */
+    var _deg = {};
+    G.edges.forEach(function (e) {
+      if (e.w === 3) { _deg[e.a] = (_deg[e.a] || 0) + 1; _deg[e.b] = (_deg[e.b] || 0) + 1; }
+    });
+
+    /* ---------- 背景：经纬环 + 星芒 + 中心印 ---------- */
+    var deco = '';
+    deco += '<ellipse cx="' + G_CX + '" cy="' + G_CY + '" rx="' + (G_R_CAT * G_KX) + '" ry="' + (G_R_CAT * G_KY) + '" class="g-ring"></ellipse>';
+    deco += '<ellipse cx="' + G_CX + '" cy="' + G_CY + '" rx="' + (G_R_ITEM * G_KX) + '" ry="' + (G_R_ITEM * G_KY) + '" class="g-ring g-ring--soft"></ellipse>';
+    deco += '<ellipse cx="' + G_CX + '" cy="' + G_CY + '" rx="' + (G_R_CITY * G_KX) + '" ry="' + (G_R_CITY * G_KY) + '" class="g-ring g-ring--soft"></ellipse>';
+    /* 坐标网格：两条极淡同心环，给星盘一层仪器感 */
+    [120, 400].forEach(function (rr) {
+      deco += '<ellipse cx="' + G_CX + '" cy="' + G_CY + '" rx="' + (rr * G_KX) + '" ry="' + (rr * G_KY) + '" class="g-ring g-ring--grid"></ellipse>';
+    });
+    /* 门类扇区弧：把每个门类占的弧度显出来，星盘的分区感 */
+    var cb = pos.__cat || {};
+    Object.keys(cb).forEach(function (c) {
+      var tone = CAT_TONE[c] || '#C9A45C';
+      var a1 = cb[c].mid - cb[c].span * 0.46, a2 = cb[c].mid + cb[c].span * 0.46;
+      var q1 = gPt(a1, G_R_ARC), q2 = gPt(a2, G_R_ARC);
+      deco += '<path class="g-arc" style="stroke:' + tone + '" d="M' + q1.x.toFixed(1) + ' ' + q1.y.toFixed(1) +
+        ' A ' + (G_R_ARC * G_KX).toFixed(1) + ' ' + (G_R_ARC * G_KY).toFixed(1) + ' 0 0 1 ' + q2.x.toFixed(1) + ' ' + q2.y.toFixed(1) + '"></path>';
+    });
+    G.nodes.forEach(function (nd, i) {
+      if (nd.type !== "cat") return;
       var p = pos[i];
-      var el = '<g class="g-node" data-i="' + i + '"' +
-        (nd.type === "item" ? ' tabindex="0" role="button" aria-label="' + esc(nd.label) + '，点击查看详情"' : '') +
-        ' transform="translate(' + p.x.toFixed(2) + ',' + p.y.toFixed(2) + ')">';
-      if (nd.type === "cat") {
-        /* 门类：双环徽章 + 内芯 */
-        el += '<circle r="13.5" fill="none" stroke="' + nd.color + '" stroke-width="1.3"></circle>';
-        el += '<circle r="10.4" fill="' + nd.color + '" opacity=".14"></circle>';
-        el += '<circle r="4.4" fill="' + nd.color + '" stroke="#F4EDDF" stroke-width=".9"></circle>';
-        el += '<text y="7.2" text-anchor="middle" font-size="7.8">' + esc(nd.label) + '</text>';
-      } else if (nd.type === "city") {
-        /* 地市：菱形方标 */
-        el += '<rect x="-5.9" y="-5.9" width="11.8" height="11.8" transform="rotate(45)" fill="' + nd.color + '" stroke="#F4EDDF" stroke-width="1.2"></rect>';
-        el += '<text y="11.2" text-anchor="middle" font-size="6.2">' + esc(nd.label) + '</text>';
-      } else {
-        /* 项目：外晕 + 实心 */
-        el += '<circle r="10.5" fill="' + nd.color + '" opacity=".16"></circle>';
-        el += '<circle r="6.4" fill="' + nd.color + '" stroke="#F4EDDF" stroke-width="1.2"></circle>';
-        el += '<text y="14.6" text-anchor="middle" font-size="7">' + esc(nd.label) + '</text>';
+      deco += '<line class="g-ray" x1="' + G_CX + '" y1="' + G_CY + '" x2="' + p.x.toFixed(1) + '" y2="' + p.y.toFixed(1) + '"></line>';
+    });
+
+    /* 星座弧：同门类相邻项目连成一片，让每个门类成为可辨识的星座 */
+    var _byCat = {};
+    G.nodes.forEach(function (nd, i) {
+      if (nd.type !== "item" || !pos[i]) return;
+      var pp = pos[i];
+      var th = Math.atan2((pp.y - G_CY) / G_KY, (pp.x - G_CX) / G_KX);
+      (_byCat[nd.cat] = _byCat[nd.cat] || []).push({ x: pp.x, y: pp.y, t: th, i: i });
+    });
+    Object.keys(_byCat).forEach(function (c) {
+      var arr = _byCat[c].sort(function (p, q) { return p.t - q.t; });
+      for (var i = 0; i < arr.length - 1; i++) {
+        var A = arr[i], B = arr[i + 1];
+        if (B.t - A.t > 1.5) continue;
+        var mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
+        var qx = G_CX + (mx - G_CX) * 1.16, qy = G_CY + (my - G_CY) * 1.16;
+        deco += '<path class="g-star" data-a="' + A.i + '" data-b="' + B.i +
+          '" style="stroke:' + (CAT_TONE[c] || '#C9A45C') +
+          '" d="M' + A.x.toFixed(1) + ' ' + A.y.toFixed(1) + ' Q' + qx.toFixed(1) + ' ' + qy.toFixed(1) +
+          ' ' + B.x.toFixed(1) + ' ' + B.y.toFixed(1) + '"></path>';
       }
-      el += '</g>';
-      return el;
-    }).join("");
-    var edgeList = G.edges.map(function (e) {
+    });
+    /* 四角图版角线 */
+    var CM = 26, CL = 34;
+    deco += '<path class="g-corner" d="M' + CM + ' ' + (CM + CL) + ' L' + CM + ' ' + CM + ' L' + (CM + CL) + ' ' + CM + '"></path>';
+    deco += '<path class="g-corner" d="M' + (G_W - CM - CL) + ' ' + CM + ' L' + (G_W - CM) + ' ' + CM + ' L' + (G_W - CM) + ' ' + (CM + CL) + '"></path>';
+    deco += '<path class="g-corner" d="M' + CM + ' ' + (G_H - CM - CL) + ' L' + CM + ' ' + (G_H - CM) + ' L' + (CM + CL) + ' ' + (G_H - CM) + '"></path>';
+    deco += '<path class="g-corner" d="M' + (G_W - CM - CL) + ' ' + (G_H - CM) + ' L' + (G_W - CM) + ' ' + (G_H - CM) + ' L' + (G_W - CM) + ' ' + (G_H - CM - CL) + '"></path>';
+    /* 外缘刻度环：给星盘一圈机械刻度，压住外围的虚空 */
+    deco += '<ellipse cx="' + G_CX + '" cy="' + G_CY + '" rx="' + ((G_R_CITY + 18) * G_KX).toFixed(1) +
+      '" ry="' + ((G_R_CITY + 18) * G_KY).toFixed(1) + '" class="g-ring g-ring--tick"></ellipse>';
+    deco += '<rect class="g-seal-frame" x="' + (G_CX - 80) + '" y="' + (G_CY - 80) + '" width="160" height="160" rx="4"></rect>';
+    deco += '<rect class="g-seal" x="' + (G_CX - 62) + '" y="' + (G_CY - 62) + '" width="124" height="124" rx="3"></rect>';
+    deco += '<rect class="g-seal g-seal--in" x="' + (G_CX - 55) + '" y="' + (G_CY - 55) + '" width="110" height="110" rx="2"></rect>';
+    deco += '<text class="g-core" x="' + G_CX + '" y="' + (G_CY + 36) + '" text-anchor="middle">豫</text>';
+
+    /* ---------- 星尘：确定性分布的微光点，给深空一层颗粒 ---------- */
+    var _seed = 20261221;
+    function _rnd() { _seed = (_seed * 1103515245 + 12345) & 0x7fffffff; return _seed / 0x7fffffff; }
+    var dust = '';
+    for (var di = 0; di < 96; di++) {
+      var dang = _rnd() * Math.PI * 2;
+      var drad = 80 + _rnd() * 500;
+      var dx = G_CX + Math.cos(dang) * drad * G_KX;
+      var dy = G_CY + Math.sin(dang) * drad * G_KY;
+      if (dx < 36 || dx > G_W - 36 || dy < 36 || dy > G_H - 36) continue;
+      dust += '<circle class="g-dust' + (di % 3 === 0 ? ' g-tw' : '') + '" cx="' + dx.toFixed(1) + '" cy="' + dy.toFixed(1) +
+        '" r="' + (0.6 + _rnd() * 1.2).toFixed(2) + '" opacity="' + (0.05 + _rnd() * 0.13).toFixed(2) +
+        '" style="animation-delay:-' + (di * 0.37).toFixed(2) + 's"></circle>';
+    }
+    deco = dust + deco;
+
+    /* ---------- 连线：地市（最淡）→ 簇内 → 亲缘 ---------- */
+    var linkCity = '', linkCat = '', linkKin = '';
+    G.edges.forEach(function (e) {
       var a = pos[e.a], b = pos[e.b];
-      var kin = e.w >= 2 ? ' g-link-kin' : '';
-      return '<line class="g-link' + kin + '" data-a="' + e.a + '" data-b="' + e.b + '" x1="' + a.x.toFixed(2) + '" y1="' + a.y.toFixed(2) + '" x2="' + b.x.toFixed(2) + '" y2="' + b.y.toFixed(2) + '"></line>';
-    }).join("");
-    var W = 1000, H = 540;
+      if (e.w === 2) {
+        linkCity += '<line class="g-link g-link-city" data-a="' + e.a + '" data-b="' + e.b +
+          '" x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) +
+          '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '"></line>';
+      } else if (e.w === 3) {
+        var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        var cx = G_CX + (mx - G_CX) * 0.80, cy = G_CY + (my - G_CY) * 0.80;
+        linkKin += '<path class="g-link g-link-kin" data-a="' + e.a + '" data-b="' + e.b +
+          '" d="M' + a.x.toFixed(1) + ' ' + a.y.toFixed(1) +
+          ' Q' + cx.toFixed(1) + ' ' + cy.toFixed(1) +
+          ' ' + b.x.toFixed(1) + ' ' + b.y.toFixed(1) + '"></path>';
+      } else {
+        linkCat += '<line class="g-link g-link-cat" data-a="' + e.a + '" data-b="' + e.b +
+          '" x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) +
+          '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) +
+          '" stroke="' + G.nodes[e.a].color + '"></line>';
+      }
+    });
+
+    /* ---------- 节点 ---------- */
+    var nodeCity = '', nodeCat = '', nodeItem = '', labelItem = '';
+    G.nodes.forEach(function (nd, i) {
+      var p = pos[i], anchor = gAnchor(p.a), rad = p.a * Math.PI / 180;
+      var ux = Math.cos(rad), uy = Math.sin(rad);
+      var attrs = ' data-i="' + i + '" transform="translate(' + p.x.toFixed(1) + ',' + p.y.toFixed(1) + ')"';
+
+      if (nd.type === "city") {
+        var lx = (ux * 12).toFixed(1), ly = (uy * 12).toFixed(1);
+        nodeCity += '<g class="g-node g-city"' + attrs + '>' +
+          '<rect x="-4.3" y="-4.3" width="8.6" height="8.6" transform="rotate(45)" class="g-city-sq"></rect>' +
+          '<text class="g-t-city" x="' + lx + '" y="' + ly + '" text-anchor="' + anchor + '" dominant-baseline="middle">' + esc(nd.label) + '</text>' +
+          '</g>';
+      } else if (nd.type === "cat") {
+        var n = catCount[nd.cat] || 0;
+        nodeCat += '<g class="g-node g-cat"' + attrs + ' data-cat="' + esc(nd.cat) + '" style="--tone:' + nd.color + '">' +
+          '<circle class="g-cat-halo" r="33"></circle>' +
+          '<circle class="g-cat-disk" r="25"></circle>' +
+          '<circle class="g-cat-ring" r="25"></circle>' +
+          '<circle class="g-cat-tick" r="31"></circle>' +
+          '<text class="g-t-cat" y="1.5" text-anchor="middle">' + esc(nd.label) + '</text>' +
+          '<text class="g-t-catn" y="16" text-anchor="middle">' + n + '</text>' +
+          '</g>';
+      } else {
+        var _dg = _deg[i] || 0;
+        var _major = _dg >= 2, _minor = _dg === 0;
+        var _hr = _major ? 20 : (_minor ? 13 : 15.5);
+        var _dr = _major ? 9.4 : (_minor ? 6.6 : 8);
+        nodeItem += '<g class="g-node g-item' + (_major ? ' is-major' : '') + (_minor ? ' is-minor' : '') + '"' + attrs +
+          ' data-cat="' + esc(nd.cat) + '" data-region="' + esc(nd.region) + '" style="--tone:' + nd.color + '">' +
+          '<circle class="g-item-halo" r="' + _hr + '"></circle>' +
+          (_major ? '<circle class="g-item-ring" r="26.5"></circle>' : '') +
+          '<circle class="g-item-dot" r="' + _dr + '"></circle>' +
+          '</g>';
+        var lx = p.x + ux * 14, ly = p.y + uy * 14;
+        var mm = String(nd.label).match(/^(.+?)（(.+)）$/);
+        if (mm) {
+          labelItem += '<text class="g-t-item" data-i="' + i + '" x="' + lx.toFixed(1) + '" y="' + (ly - 6).toFixed(1) +
+            '" text-anchor="' + anchor + '" dominant-baseline="middle">' +
+            '<tspan x="' + lx.toFixed(1) + '" dy="0">' + esc(mm[1]) + '</tspan>' +
+            '<tspan class="g-t-sub" x="' + lx.toFixed(1) + '" dy="13">' + esc(mm[2]) + '</tspan></text>';
+        } else {
+          labelItem += '<text class="g-t-item" data-i="' + i + '" x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) +
+            '" text-anchor="' + anchor + '" dominant-baseline="middle">' + esc(nd.label) + '</text>';
+        }
+      }
+    });
+
     var _old = stage.querySelector('svg');
     if (_old) _old.parentNode.removeChild(_old);
     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.setAttribute('viewBox', '0 0 ' + G_W + ' ' + G_H);
     svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', '非遗知识图谱');
-    svg.innerHTML = edgeList + nodeList;
+    svg.setAttribute('aria-label', '非遗知识图谱：六门类、二十五项非遗与十三个地市的关联网络');
+    var inks =
+      '<defs>' +
+        '<radialGradient id="gInkA"><stop offset="0" stop-color="#8C3A2E" stop-opacity=".05"/><stop offset="1" stop-color="#8C3A2E" stop-opacity="0"/></radialGradient>' +
+        '<radialGradient id="gInkB"><stop offset="0" stop-color="#2E4A52" stop-opacity=".05"/><stop offset="1" stop-color="#2E4A52" stop-opacity="0"/></radialGradient>' +
+        '<radialGradient id="gInkC"><stop offset="0" stop-color="#C9A45C" stop-opacity=".05"/><stop offset="1" stop-color="#C9A45C" stop-opacity="0"/></radialGradient>' +
+      '</defs>' +
+      '<g class="g-ink">' +
+        '<ellipse cx="330" cy="230" rx="400" ry="310" fill="url(#gInkA)"></ellipse>' +
+        '<ellipse cx="1100" cy="700" rx="430" ry="330" fill="url(#gInkB)"></ellipse>' +
+        '<ellipse cx="760" cy="470" rx="340" ry="280" fill="url(#gInkC)"></ellipse>' +
+      '</g>';
+    svg.innerHTML =
+      inks +
+      '<g class="g-deco">' + deco + '</g>' +
+      '<g class="g-links">' + linkCity + linkCat + linkKin + '</g>' +
+      '<g class="g-nodes">' + nodeCity + nodeCat + nodeItem + '</g>' +
+      '<g class="g-labels">' + labelItem + '</g>';
     stage.appendChild(svg);
 
-    /* 图谱缩放控件：窄屏可放大细读 */
+    /* ---------- 缩放 / 平移 ---------- */
     var zb = stage.querySelector('.graph-zoom');
     var svgEl = stage.querySelector('svg');
-    if (zb && svgEl) {
-      if (!zb._z) zb._z = 1;
-      svgEl.style.transformOrigin = 'center center';
-      var stageW = stage.clientWidth || 0;
-      if (stageW < 760) {
-        /* 窄屏：保持图谱 1000px 物理宽可读，图谱框横向滑动（M8.9 方案回归） */
-        svgEl.style.width = '1000px';
-        svgEl.style.height = 'auto';
-        stage.style.overflowX = 'auto';
-        stage.style.overflowY = 'hidden';
-        /* 初始滚动到图谱中心，打开即见主体（M8.9 方案回归） */
-        stage.scrollLeft = Math.max(0, (1000 - stageW) / 2);
-      } else {
-        svgEl.style.width = '100%';
-        svgEl.style.height = '100%';
-        stage.style.overflowX = 'hidden';
-        stage.style.overflowY = 'hidden';
-      }
-      function gzSet(v) {
-        zb._z = Math.max(1, Math.min(3.2, Math.round(v * 10) / 10));
-        svgEl.style.transform = 'scale(' + zb._z + ')';
-        stage.classList.toggle('gz-zoomed', zb._z > 1.15);
-      }
-      zb.querySelector('.gz-in').onclick = function () { gzSet(zb._z * 1.25); };
-      zb.querySelector('.gz-out').onclick = function () { gzSet(zb._z / 1.25); };
-      zb.querySelector('.gz-r').onclick = function () { gzSet(1); };
-      /* 滚轮缩放：以图谱框中心为轴（M8.37i） */
-      stage.addEventListener('wheel', function (ev) {
-        if (ev.target.closest && ev.target.closest('.graph-zoom')) return;
-        ev.preventDefault();
-        gzSet(zb._z * (ev.deltaY < 0 ? 1.12 : 0.89));
-      }, { passive: false });
+    var stageW = stage.clientWidth || 0;
+    zb._z = 1; zb._tx = 0; zb._ty = 0;
+    svgEl.style.transformOrigin = 'center center';
+
+    if (stageW < 760) {
+      svgEl.style.width = '1000px';
+      svgEl.style.height = 'auto';
+      stage.style.overflowX = 'auto';
+      stage.style.overflowY = 'hidden';
+      stage.scrollLeft = Math.max(0, (1000 - stageW) / 2);
+    } else {
+      svgEl.style.width = '100%';
+      svgEl.style.height = 'auto';
+      stage.style.overflowX = 'hidden';
+      stage.style.overflowY = 'hidden';
     }
 
-    /* 入场：整图一次快速淡入（替代逐节点 stagger，打开即整体清晰，更快更克制） */
+    function applyGz() {
+      svgEl.style.transform = 'translate(' + zb._tx + 'px,' + zb._ty + 'px) scale(' + zb._z + ')';
+      stage.classList.toggle('gz-zoomed', zb._z > 1.02);
+    }
+    function gzSet(v) {
+      zb._z = Math.max(1, Math.min(3.2, Math.round(v * 100) / 100));
+      if (zb._z <= 1.001) { zb._tx = 0; zb._ty = 0; }
+      applyGz();
+    }
+    zb.querySelector('.gz-in').onclick = function () { gzSet(zb._z * 1.22); };
+    zb.querySelector('.gz-out').onclick = function () { gzSet(zb._z / 1.22); };
+    zb.querySelector('.gz-r').onclick = function () { zb._tx = 0; zb._ty = 0; gzSet(1); };
+    stage.addEventListener('wheel', function (ev) {
+      if (ev.target.closest && ev.target.closest('.graph-zoom')) return;
+      ev.preventDefault();
+      gzSet(zb._z * (ev.deltaY < 0 ? 1.12 : 0.89));
+    }, { passive: false });
+
+    /* 拖拽平移（窄屏走横向滚动，不接管指针） */
+    if (stageW >= 760) {
+      var drag = null;
+      svgEl.addEventListener('pointerdown', function (ev) {
+        if (ev.target.closest && ev.target.closest('.g-node')) return;
+        drag = { x: ev.clientX, y: ev.clientY, tx: zb._tx, ty: zb._ty };
+        svgEl.setPointerCapture(ev.pointerId);
+        stage.classList.add('gz-dragging');
+      });
+      svgEl.addEventListener('pointermove', function (ev) {
+        if (!drag) return;
+        zb._tx = drag.tx + (ev.clientX - drag.x);
+        zb._ty = drag.ty + (ev.clientY - drag.y);
+        applyGz();
+      });
+      function endDrag() { drag = null; stage.classList.remove('gz-dragging'); }
+      svgEl.addEventListener('pointerup', endDrag);
+      svgEl.addEventListener('pointercancel', endDrag);
+    }
+
+    /* ---------- 进场 ---------- */
     if (!REDUCED) {
-      svgEl.style.opacity = "0";
-      svgEl.style.transition = "opacity .42s cubic-bezier(.22,1,.36,1) .06s";
-      requestAnimationFrame(function () { requestAnimationFrame(function () { svgEl.style.opacity = "1"; }); });
+      svgEl.style.opacity = '0';
+      svgEl.style.transform = 'translate(0,0) scale(.965)';
+      svgEl.style.transition = 'opacity .5s cubic-bezier(.22,1,.36,1), transform .7s cubic-bezier(.22,1,.36,1)';
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          svgEl.style.opacity = '1';
+          svgEl.style.transform = 'translate(0,0) scale(1)';
+        });
+      });
     }
 
-    var nodes = $$(".g-node", stage), links = $$(".g-link", stage);
+    /* ---------- 悬停聚焦 ---------- */
+    var nodes = $$('.g-node', stage);
+    var nodeTxt = $$('.g-t-item', stage);
+    var links = $$('.g-link', stage);
+    var stars = $$('.g-star', stage);
+    var statusEl = $('#graph-status', stage);
+    var G0 = G;
+
+    function clearHot() {
+      nodes.forEach(function (x) { x.classList.remove('hot', 'dim'); });
+      nodeTxt.forEach(function (x) { x.classList.remove('hot', 'dim'); });
+      links.forEach(function (l) { l.classList.remove('hot', 'dim'); });
+      stars.forEach(function (s) { s.classList.remove('dim'); });
+      if (statusEl) statusEl.textContent = '悬停节点 · 看它牵动谁';
+    }
+
+    function focusOn(gi) {
+      var nd = G0.nodes[gi];
+      var keep = {};
+      keep[gi] = 1;
+      if (nd.type === "cat") {
+        G0.nodes.forEach(function (x, k) { if (x.cat === nd.cat) keep[k] = 1; });
+      } else if (nd.type === "city") {
+        G0.nodes.forEach(function (x, k) { if (x.region === nd.label) keep[k] = 1; });
+      } else {
+        G0.nodes.forEach(function (x, k) {
+          if (x.cat === nd.cat) keep[k] = 1;
+        });
+        G0.edges.forEach(function (e) {
+          if (e.a === gi) keep[e.b] = 1;
+          if (e.b === gi) keep[e.a] = 1;
+        });
+      }
+      nodes.forEach(function (x) {
+        var xi = +x.getAttribute('data-i');
+        if (xi === gi) x.classList.add('hot'); else x.classList.remove('hot');
+        x.classList.toggle('dim', !keep[xi]);
+      });
+      nodeTxt.forEach(function (x) {
+        var xi = +x.getAttribute('data-i');
+        if (xi === gi) x.classList.add('hot'); else x.classList.remove('hot');
+        x.classList.toggle('dim', !keep[xi]);
+      });
+      links.forEach(function (l) {
+        var a = +l.getAttribute('data-a'), b = +l.getAttribute('data-b');
+        var on = (keep[a] && keep[b]) && (a === gi || b === gi || nd.type !== "item");
+        if (on) l.classList.add('hot'); else l.classList.remove('hot');
+        l.classList.toggle('dim', !on);
+      });
+      stars.forEach(function (s) {
+        var sa = +s.getAttribute('data-a'), sb = +s.getAttribute('data-b');
+        s.classList.toggle('dim', !(keep[sa] && keep[sb]));
+      });
+      if (statusEl) {
+        var n = Object.keys(keep).length;
+        if (nd.type === "cat") statusEl.textContent = nd.label + ' · ' + (catCount[nd.cat] || 0) + ' 项';
+        else if (nd.type === "city") statusEl.textContent = nd.label + ' · ' + Object.keys(keep).length + ' 项非遗';
+        else statusEl.textContent = nd.label + ' · 牵连 ' + (n - 1) + ' 个节点';
+      }
+    }
+
+    /* 标签与星点同等可交互：鼠标落在文字上也能聚焦、也能点进详情 */
+    nodeTxt.forEach(function (t) {
+      var ti = +t.getAttribute('data-i');
+      if (isNaN(ti) || !G0.nodes[ti]) return;
+      t.style.pointerEvents = 'auto';
+      t.addEventListener('mouseenter', function () { focusOn(ti); });
+      t.addEventListener('mouseleave', clearHot);
+      if (G0.nodes[ti].type === 'item') {
+        t.style.cursor = 'pointer';
+        t.addEventListener('click', function () { location.hash = '#/item/' + G0.nodes[ti].id; });
+      }
+    });
+
     nodes.forEach(function (g) {
-      g.addEventListener("mouseenter", function () {
-        var i = +g.getAttribute("data-i");
-        var adj = {};
-        G.edges.forEach(function (e) {
-          if (e.a === i) adj[e.b] = 1;
-          if (e.b === i) adj[e.a] = 1;
-        });
-        nodes.forEach(function (x) {
-          var xi = +x.getAttribute("data-i");
-          if (xi === i) { x.classList.add("hot"); x.classList.remove("dim"); }
-          else if (adj[xi]) { x.classList.remove("dim"); x.classList.remove("hot"); }
-          else x.classList.add("dim");
-        });
-        links.forEach(function (l) {
-          var a = +l.getAttribute("data-a"), b = +l.getAttribute("data-b");
-          if (a === i || b === i) { l.classList.add("hot"); l.classList.remove("dim"); }
-          else { l.classList.add("dim"); l.classList.remove("hot"); }
-        });
-      });
-      g.addEventListener("mouseleave", function () {
-        nodes.forEach(function (x) { x.classList.remove("hot", "dim"); });
-        links.forEach(function (l) { l.classList.remove("hot", "dim"); });
-      });
-      var nd = G.nodes[+g.getAttribute("data-i")];
+      var i = +g.getAttribute('data-i');
+      var nd = G0.nodes[i];
+      g.addEventListener('mouseenter', function () { focusOn(i); });
+      g.addEventListener('mouseleave', clearHot);
       if (nd.type === "item") {
-        g.addEventListener("click", function () { location.hash = "#/item/" + nd.id; });
-        g.addEventListener("keydown", function (ev) {
-          if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); location.hash = "#/item/" + nd.id; }
+        g.addEventListener('click', function () { location.hash = '#/item/' + nd.id; });
+        g.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); location.hash = '#/item/' + nd.id; }
         });
-        g.style.cursor = "pointer";
+        g.setAttribute('tabindex', '0');
+        g.setAttribute('role', 'button');
+        g.setAttribute('aria-label', nd.label + '，点击查看详情');
       }
     });
   }

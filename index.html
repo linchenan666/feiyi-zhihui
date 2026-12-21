@@ -223,32 +223,21 @@ main{position:relative}
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 180'%3E%3Cpath d='M0 150 Q150 60 300 110 T600 90 T900 120 T1200 80 V180 H0 Z' fill='%23211D18' opacity='.10'/%3E%3Cpath d='M0 162 Q180 100 360 138 T720 118 T1080 142 T1200 122 V180 H0 Z' fill='%23211D18' opacity='.07'/%3E%3C/svg%3E") center bottom / 1400px auto no-repeat;
 }
 
-/* 知识图谱 —— 星图：巨字「网」居中 + 点阵 + 中心墨晕 + 放射金芒 */
+/* 知识图谱 —— 星盘：深空底 + 极淡底图 + 中心微光 */
 .view[data-view="graph"]::before{
-  content:"谱";
+  content:"";
   position:fixed;top:var(--nav-h);left:0;right:0;bottom:0;
-  display:flex;align-items:center;justify-content:center;
-  background-position:center;
-  color:rgba(255,248,230,.10);
-  text-shadow:0 0 46px rgba(0,0,0,.65);
   background-image:url(assets/region/r-kaifeng.jpg);
   background-size:cover;background-position:center;
-  animation:graphSwap 24s steps(1) infinite, graphBreathe 12s var(--ease) infinite;
-}
-@keyframes graphSwap{
-  0%,24%{background-image:url(assets/region/r-kaifeng.jpg)}
-  25%,49%{background-image:url(assets/region/r-jiaozuo.jpg)}
-  50%,74%{background-image:url(assets/region/r-anyang.jpg)}
-  75%,100%{background-image:url(assets/region/r-luoyang.jpg)}
+  opacity:.09;filter:saturate(.4) contrast(1.08) brightness(.92);
 }
 .view[data-view="graph"]::after{
   position:fixed;top:var(--nav-h);left:0;right:0;bottom:0;
   background:
-    radial-gradient(62% 48% at 50% 42%, rgba(232,200,126,.12), transparent 68%),
-    radial-gradient(38% 30% at 16% 12%, rgba(176,58,46,.10), transparent 70%),
-    linear-gradient(180deg, rgba(13,12,20,.34) 0%, rgba(13,12,20,.50) 30%, rgba(13,12,20,.44) 100%);
+    radial-gradient(52% 42% at 50% 42%, rgba(226,196,132,.10), transparent 68%),
+    radial-gradient(38% 30% at 14% 10%, rgba(176,58,46,.07), transparent 70%),
+    radial-gradient(92% 74% at 50% 50%, rgba(9,12,20,.28) 0%, rgba(8,11,19,.86) 58%, #06090F 100%);
 }
-@keyframes graphBreathe{0%,100%{opacity:.94}50%{opacity:1}}
 
 /* 问·AI —— 书案信笺：巨字「问」左侧 + 竖栏 + 右上墨块 + 底部一池墨（离线知识库） */
 .view[data-view="ask"]::before{
@@ -522,30 +511,10 @@ body.vt-on .view.active{animation:none}
   .hall-amb .ha2,.hall-amb .ha3,.hall-amb .ha4{opacity:0}
 }
 
-/* ---------- M8.37e 星谱天图：graph 深色主题内容规范 ---------- */
+/* ---------- 星谱天图：graph 深色主题内容规范 ---------- */
 .view[data-view="graph"] .kicker{color:#EACB7E;letter-spacing:.3em}
 .view[data-view="graph"] .section-title{color:#FBF7EE;text-shadow:0 2px 14px rgba(0,0,0,.5)}
-.view[data-view="graph"] .section-sub{color:rgba(251,247,238,.78);text-shadow:0 1px 8px rgba(0,0,0,.4)}
-.view[data-view="graph"] .graph-stage{
-  border-color:rgba(235,220,180,.16);
-  background:
-    radial-gradient(55% 38% at 50% 40%,rgba(166,124,46,.10),transparent 70%),
-    radial-gradient(34% 26% at 18% 14%,rgba(176,58,46,.08),transparent 72%),
-    radial-gradient(30% 24% at 84% 86%,rgba(62,122,116,.07),transparent 72%),
-    repeating-linear-gradient(0deg,rgba(235,220,180,.03) 0 1px,transparent 1px 3px),
-    repeating-linear-gradient(90deg,rgba(235,220,180,.03) 0 1px,transparent 1px 3px),
-    linear-gradient(180deg,rgba(15,19,34,.82),rgba(11,15,28,.88));
-  box-shadow:0 18px 50px rgba(0,0,0,.45);
-}
-.view[data-view="graph"] .graph-legend{color:rgba(251,247,238,.72)}
-.view[data-view="graph"] .graph-legend .lg.sep{border-left-color:rgba(235,220,180,.18)}
-.view[data-view="graph"] .graph-legend .lg .ln-c{border-top-color:rgba(235,220,180,.4)}
-.view[data-view="graph"] .g-node text{fill:#FBF7EE;stroke:rgba(11,15,28,.85)}
-.view[data-view="graph"] .g-label{fill:rgba(235,220,180,.8)}
-.view[data-view="graph"] .g-link{stroke:rgba(235,220,180,.26)}
-.view[data-view="graph"] .g-link-kin{stroke:rgba(232,200,126,.5)}
-.view[data-view="graph"] .hint{background:rgba(13,17,30,.74);color:rgba(251,247,238,.82);border-color:rgba(232,200,126,.4)}
-.view[data-view="graph"] .graph-zoom button{background:rgba(16,20,36,.85);color:rgba(251,247,238,.85);border-color:rgba(235,220,180,.22)}
+.view[data-view="graph"] .section-sub{color:rgba(251,247,238,.72);text-shadow:0 1px 8px rgba(0,0,0,.4)}
 @media (prefers-reduced-motion: reduce){
   .view[data-view="graph"]::before{animation:none;background-image:url(assets/region/r-kaifeng.jpg)}
   .view[data-view="graph"]::after{animation:none}
@@ -1228,72 +1197,171 @@ body:has(.region-bg) footer .foot-meta b{color:#F3D9A4}
 .city-row .count{font-family:var(--serif);color:var(--gold);font-size:13px}
 
 /* ---------- 图谱 ---------- */
-.graph-view{padding:clamp(44px,5.5vh,80px) 0 clamp(40px,6vh,80px)}
-.graph-legend{position:absolute;top:16px;left:22px;right:22px;display:flex;flex-wrap:wrap;gap:8px 16px;font-size:11px;letter-spacing:.16em;color:var(--ink-3);pointer-events:none;z-index:3;align-items:center}
-.graph-legend .lg{display:inline-flex;align-items:center;gap:6px}
-.graph-legend .lg.sep{border-left:1px solid var(--line-soft);padding-left:16px}
-.graph-meta{margin-left:auto;font-family:var(--serif);font-size:11.5px;letter-spacing:.2em;color:var(--gold)}
-.graph-legend .lg{display:inline-flex;align-items:center;gap:6px}
-.graph-legend .lg i{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
-.graph-legend .lg .ln-k{width:20px;height:0;border-top:1.5px solid rgba(166,124,46,.65);display:inline-block}
-.graph-legend .lg .ln-c{width:16px;height:0;border-top:1px solid rgba(33,29,24,.25);display:inline-block}
+/* ================= 知识图谱 · 非遗星谱（2026-12 重做） ================= */
+.graph-view{padding:clamp(40px,5vh,72px) 0 clamp(36px,5vh,64px)}
 .graph-stage{
-  position:relative;overflow:hidden;border:1px solid var(--line-soft);border-radius:2px;
+  position:relative;overflow:hidden;border:1px solid rgba(226,196,132,.12);border-radius:3px;
   background:
-    radial-gradient(55% 38% at 50% 40%,rgba(166,124,46,.055),transparent 70%),
-    radial-gradient(34% 26% at 18% 14%,rgba(176,58,46,.045),transparent 72%),
-    radial-gradient(30% 24% at 84% 86%,rgba(62,122,116,.04),transparent 72%),
-    repeating-linear-gradient(0deg,rgba(33,29,24,.012) 0 1px,transparent 1px 3px),
-    repeating-linear-gradient(90deg,rgba(33,29,24,.012) 0 1px,transparent 1px 3px),
-    var(--card-bg);
-  min-height:660px;overflow-x:auto;overflow-y:hidden;
+    linear-gradient(180deg, #05080F 0%, rgba(5,8,15,.90) 1.5%, rgba(5,8,15,.34) 5%, rgba(5,8,15,0) 11%, rgba(5,8,15,0) 89%, rgba(5,8,15,.34) 95%, rgba(5,8,15,.90) 98.5%, #05080F 100%),
+    linear-gradient(90deg, #05080F 0%, rgba(5,8,15,.90) 1.1%, rgba(5,8,15,.32) 4%, rgba(5,8,15,0) 9%, rgba(5,8,15,0) 91%, rgba(5,8,15,.32) 96%, rgba(5,8,15,.90) 98.9%, #05080F 100%),
+    radial-gradient(44% 38% at 50% 47%, rgba(226,196,132,.10), transparent 70%),
+    radial-gradient(56% 50% at 50% 47%, rgba(5,8,14,.74), rgba(5,8,14,.20) 64%, transparent 88%),
+    radial-gradient(80% 70% at 50% 50%, rgba(9,12,20,.20), rgba(5,8,14,.50) 86%),
+    radial-gradient(138% 116% at 50% 50%, transparent 50%, rgba(3,5,9,.42) 100%),
+    url(assets/galaxy.jpg) center/cover no-repeat,
+    #05080F;
+  box-shadow:inset 0 0 150px rgba(0,0,0,.62), 0 30px 76px -18px rgba(6,10,18,.42);
 }
 .graph-stage::before{
-  content:"";position:absolute;inset:6px;border:1px solid rgba(166,124,46,.22);
-  pointer-events:none;z-index:1;
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+  background-image:
+    radial-gradient(circle, rgba(247,241,226,.60) 0 .7px, transparent 1.1px),
+    radial-gradient(circle, rgba(247,241,226,.42) 0 .6px, transparent 1px);
+  background-size:72px 72px, 46px 46px;
+  background-position:0 0, 23px 31px;
+  opacity:.145;
 }
 .graph-stage::after{
-  content:"络";position:absolute;right:22px;bottom:6px;font-family:var(--serif);
-  font-size:150px;font-weight:900;line-height:1;color:transparent;
-  -webkit-text-stroke:1px var(--gold);opacity:.07;pointer-events:none;z-index:0;
+  content:"";position:absolute;inset:7px;pointer-events:none;z-index:2;
+  border:1px solid rgba(226,196,132,.07);
 }
-.graph-stage svg{width:100%;min-width:1000px;height:auto;display:block;position:relative;z-index:2}
-.graph-zoom{position:absolute;top:40px;right:22px;z-index:4;display:flex;gap:6px}
-.graph-zoom button{width:32px;height:32px;border:1px solid var(--line-soft);border-radius:2px;background:rgba(244,237,223,.9);color:var(--ink-2);font-size:17px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:border-color .2s,color .2s,background .2s}
-.graph-zoom button:hover{border-color:var(--gold);color:var(--gold)}
-/* 图谱缩放联动：放大时图例收缩为左上角胶囊深底，统计条避让，节点穿过不串读 */
-.graph-stage.gz-zoomed .graph-legend{
-  background:rgba(10,8,6,.74);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);
-  border:1px solid rgba(235,220,180,.2);border-radius:11px;padding:8px 13px;gap:7px 13px;
-  font-size:10.5px;width:auto;max-width:62%;left:12px;right:auto;top:12px;
-  box-shadow:0 12px 34px rgba(0,0,0,.38);transition:.22s;
-  color:rgba(251,247,238,.88);
+.graph-stage svg{width:100%;height:auto;display:block;position:relative;z-index:3;cursor:grab}
+.graph-guide{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:18px;
+  border:1px solid rgba(226,196,132,.14);border-radius:2px;background:rgba(10,14,24,.55);
 }
-.graph-stage.gz-zoomed .graph-legend .graph-meta{font-size:10.5px;margin-left:12px;color:#E8C98F}
-.graph-stage.gz-zoomed .graph-legend .lg.sep{border-left-color:rgba(235,220,180,.22)}
-.graph-stage.gz-zoomed .graph-zoom{top:12px;right:12px}
-.graph-stage.gz-zoomed .hint{bottom:12px;background:rgba(10,8,6,.7);border-color:rgba(235,220,180,.2);color:rgba(251,247,238,.8)}
-.graph-stage .hint{
-  position:absolute;bottom:20px;left:50%;transform:translateX(-50%);
-  font-size:11px;letter-spacing:.3em;color:var(--ink-3);white-space:nowrap;z-index:3;
-  border:1px solid rgba(166,124,46,.32);padding:8px 20px;
-  background:rgba(244,237,223,.78);
+.graph-guide .gg{padding:16px 22px;border-left:1px solid rgba(226,196,132,.10)}
+.graph-guide .gg:first-child{border-left:none}
+.graph-guide .gg b{display:block;font-family:var(--serif);font-size:12.5px;font-weight:600;
+  letter-spacing:.10em;color:rgba(232,201,143,.92);margin-bottom:5px}
+.graph-guide .gg span{display:block;font-size:12px;line-height:1.7;color:rgba(247,241,226,.52)}
+@media (max-width:820px){
+  .graph-guide{grid-template-columns:1fr}
+  .graph-guide .gg{border-left:none;border-top:1px solid rgba(226,196,132,.10);padding:13px 16px}
+  .graph-guide .gg:first-child{border-top:none}
 }
-.g-node{cursor:pointer}
-.g-node circle{transition:r .25s,fill .25s}
-.g-node text{fill:var(--ink);letter-spacing:.05em;pointer-events:none;paint-order:stroke;stroke:var(--paper);stroke-width:.4px}
-.g-node:hover{filter:drop-shadow(0 0 6px rgba(176,58,46,.45))}
-.g-node.hot{filter:drop-shadow(0 0 8px rgba(176,58,46,.5))}
-.g-node:hover circle:last-of-type,.g-node.hot circle:last-of-type{fill:var(--cinnabar)!important}
-.g-node:hover text,.g-node.hot text{font-weight:700;fill:var(--cinnabar)}
-.g-label{font-family:var(--serif);letter-spacing:.2em;fill:var(--ink-2)}
-.g-link{stroke:rgba(33,29,24,.18);stroke-width:1}
-.g-link-kin{stroke:rgba(166,124,46,.62);stroke-width:1.3;stroke-dasharray:3 2}
-.g-link.hot{stroke:var(--cinnabar);stroke-width:1.6}
-.graph-stage svg{transition:transform .25s var(--ease)}
-.g-node{transition:opacity .35s var(--ease),filter .3s var(--ease)}
-.g-link{transition:opacity .35s var(--ease),stroke .3s var(--ease)}
-.g-link.dim,.g-node.dim{opacity:.05!important}
+.graph-stage.gz-dragging svg{cursor:grabbing}
+.graph-stage svg{transition:transform .18s var(--ease)}
+
+/* 顶部信息条 */
+.graph-bar{
+  position:absolute;top:0;left:0;right:0;z-index:5;
+  display:flex;align-items:center;gap:20px;flex-wrap:wrap;
+  padding:11px 20px 15px;
+  background:linear-gradient(180deg,rgba(7,10,18,.94) 0%,rgba(7,10,18,.55) 62%,rgba(7,10,18,0) 100%);
+  pointer-events:none;
+}
+.graph-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 15px;font-size:11px;letter-spacing:.15em;color:rgba(247,241,226,.52)}
+.graph-legend .lg{display:inline-flex;align-items:center;gap:5px}
+.graph-legend .lg i{width:6.5px;height:6.5px;border-radius:50%;flex:none}
+.graph-legend .lg.sep{border-left:1px solid rgba(226,196,132,.16);padding-left:15px}
+.graph-legend .ln-k{width:16px;height:0;border-top:1px solid rgba(232,201,143,.78);flex:none}
+.graph-legend .ln-d{width:7px;height:7px;border:1px solid rgba(201,164,92,.8);transform:rotate(45deg);flex:none}
+.graph-meta{margin-left:auto;display:flex;align-items:baseline;gap:18px;font-size:10.5px;letter-spacing:.16em;color:rgba(247,241,226,.40)}
+.graph-meta span{display:inline-flex;align-items:baseline;gap:5px}
+.graph-meta b{font-family:var(--serif);font-size:15px;font-weight:400;color:#E8C98F;letter-spacing:.02em}
+
+/* 缩放工具 */
+.graph-zoom{position:absolute;top:58px;right:16px;z-index:6;display:flex;flex-direction:column;gap:5px}
+.graph-zoom button{
+  width:28px;height:28px;display:flex;align-items:center;justify-content:center;
+  border:1px solid rgba(226,196,132,.22);border-radius:1px;
+  background:rgba(10,14,24,.76);color:rgba(247,241,226,.66);
+  font-size:14px;line-height:1;cursor:pointer;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  transition:border-color .2s,color .2s,background .2s;
+}
+.graph-zoom button:hover{border-color:rgba(232,201,143,.7);color:#F3D08A;background:rgba(232,201,143,.10)}
+
+/* 状态条 */
+.graph-status{
+  position:absolute;left:22px;bottom:14px;z-index:5;
+  font-size:10.5px;letter-spacing:.24em;color:rgba(226,196,132,.70);white-space:nowrap;
+  padding:6px 18px;border:1px solid rgba(226,196,132,.16);
+  background:rgba(7,10,18,.72);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+}
+
+/* 星盘装饰 */
+.g-ring{fill:none;stroke:rgba(226,196,132,.13);stroke-width:1;stroke-dasharray:1 8}
+.g-ring--soft{stroke:rgba(226,196,132,.07)}
+.g-ring--grid{stroke:rgba(226,196,132,.075);stroke-dasharray:1 12}
+.g-ray{stroke:rgba(226,196,132,.05);stroke-width:1}
+.g-arc{fill:none;stroke-width:1.2;stroke-dasharray:2 7;opacity:.26}
+.g-seal{fill:none;stroke:rgba(176,58,46,.30);stroke-width:1.4;filter:drop-shadow(0 0 20px rgba(176,58,46,.20))}
+.g-corner{fill:none;stroke:rgba(201,164,92,.32);stroke-width:1.2}
+.g-ring--tick{fill:none;stroke:rgba(201,164,92,.16);stroke-width:1;stroke-dasharray:1 9}
+.g-seal-frame{fill:none;stroke:rgba(176,58,46,.11);stroke-width:1;stroke-dasharray:2 9}
+.g-node.g-item.is-major .g-item-dot{filter:brightness(1.16) saturate(1.18)}
+.g-node.g-item.is-minor .g-item-dot{opacity:.72}
+.g-seal--in{stroke:rgba(176,58,46,.16);stroke-width:1}
+.g-core{font-family:var(--serif);font-size:86px;font-weight:700;fill:rgba(176,58,46,.34);letter-spacing:.06em;pointer-events:none}
+
+/* 连线 */
+.g-link{fill:none;stroke-linecap:round;transition:opacity .28s var(--ease),stroke .25s,stroke-width .25s}
+.g-link-city{stroke:#C9A45C;stroke-width:.8;opacity:.05}
+.g-link-cat{stroke-width:1;opacity:.13}
+.g-link-kin{stroke:#E8C98F;stroke-width:1;opacity:.22}
+.g-star{fill:none;stroke-width:1;opacity:.27;stroke-linecap:round;transition:opacity .28s var(--ease)}
+.g-item-ring{fill:none;stroke:var(--tone);stroke-width:.9;opacity:.32;stroke-dasharray:1 6}.g-node.g-item.hot .g-item-ring{stroke:#F3D08A;opacity:.72}
+.g-node.g-item.is-major .g-item-halo{animation:gBreath 4.6s ease-in-out infinite}
+@keyframes gBreath{0%,100%{opacity:.10}50%{opacity:.27}}
+.g-dust.g-tw{animation:gTwinkle 5.6s ease-in-out infinite}
+@keyframes gTwinkle{0%,100%{opacity:.08}45%{opacity:.34}}
+@media (prefers-reduced-motion:reduce){.g-node.g-item.is-major .g-item-halo,.g-dust.g-tw{animation:none}}
+.g-star.dim{opacity:.04}
+.g-dust{fill:#E8D8B0}
+.g-link.hot{opacity:.9!important;stroke:#F3D08A!important;stroke-width:1.5!important}
+.g-link.dim{opacity:.015!important}
+
+/* 节点 */
+.g-node{transition:opacity .28s var(--ease),filter .25s var(--ease)}
+.g-node.dim{opacity:.22}
+.g-node.hot{filter:drop-shadow(0 0 6px rgba(243,208,138,.42))}
+
+.g-cat-halo{fill:var(--tone);opacity:.05}
+.g-cat-disk{fill:var(--tone);opacity:.10}
+.g-cat-ring{fill:none;stroke:var(--tone);stroke-width:1.1;opacity:.82}
+.g-t-cat{font-family:var(--serif);font-size:15px;font-weight:600;fill:var(--tone);letter-spacing:.10em;pointer-events:none}
+.g-t-catn{font-family:var(--serif);font-size:9px;fill:rgba(226,196,132,.66);letter-spacing:.08em;pointer-events:none}
+.g-cat-tick{fill:none;stroke:var(--tone);stroke-width:1;opacity:.34;stroke-dasharray:1 5}
+.g-node.g-cat.hot .g-cat-tick{opacity:.7;stroke:#F3D08A}
+.g-node.g-cat.hot .g-cat-halo{opacity:.18}
+.g-node.g-cat.hot .g-cat-ring{stroke:#F3D08A;stroke-width:1.6}
+.g-node.g-cat.hot .g-t-cat{fill:#F3D08A}
+
+.g-item-halo{fill:var(--tone);opacity:.13}
+.g-item-dot{fill:var(--tone);stroke:rgba(247,235,205,.62);stroke-width:.8;transition:fill .22s,stroke .22s}
+.g-node.g-item.hot .g-item-dot{fill:#F3D08A;stroke:#FFF7E4;stroke-width:1.4}
+.g-node.g-item.hot .g-item-halo{fill:#F3D08A;opacity:.20}
+.g-node.g-item{cursor:pointer}
+
+.g-city-sq{fill:#C9A45C;opacity:.72;transition:fill .22s,opacity .22s}
+.g-node.g-city.hot .g-city-sq{fill:#F3D08A;opacity:1}
+.g-t-city{font-family:var(--serif);font-size:12px;fill:rgba(201,164,92,.72);letter-spacing:.08em;paint-order:stroke;stroke:rgba(7,10,18,.85);stroke-width:2.2px;stroke-linejoin:round;pointer-events:none}
+.g-node.g-city.hot .g-t-city{fill:#F3D08A}
+
+/* 项目标签 */
+.g-t-item{font-family:var(--serif);font-size:12px;fill:rgba(247,241,226,.76);letter-spacing:.05em;
+  paint-order:stroke;stroke:rgba(7,10,18,.94);stroke-width:2.9px;stroke-linejoin:round;pointer-events:none;
+  transition:fill .2s,opacity .28s var(--ease)}
+.g-t-sub{font-size:10.5px;fill:rgba(247,241,226,.52);letter-spacing:.02em}
+.g-t-item.hot{fill:#FFF6DF;font-weight:600}
+.g-t-item.dim{opacity:.16}
+
+/* 窄屏 */
+@media (max-width:900px){
+  .graph-bar{padding:10px 12px 18px;gap:10px}
+  .graph-meta{gap:12px;font-size:9px}
+  .graph-meta b{font-size:13px}
+  .graph-legend{font-size:9.5px;gap:5px 11px}
+  .graph-zoom{top:auto;bottom:46px;right:10px;flex-direction:row}
+  .graph-status{bottom:10px;font-size:9.5px;letter-spacing:.18em;padding:5px 12px}
+}
+@media (max-width:520px){
+  .graph-legend .lg.sep{display:none}
+  .graph-meta{display:none}
+  .graph-status{letter-spacing:.1em}
+}
 
 /* ---------- AI 讲解 ---------- */
 .ask-view{padding:clamp(80px,12vh,140px) 0 clamp(60px,9vh,110px)}
@@ -1859,11 +1927,11 @@ body:has(.immerse-bg) footer .foot-meta b,body:has(.item-bg) footer .foot-meta b
 .sta-prev{left:14px}.sta-next{right:14px}
 @media (max-width:820px){.stage-arrow{display:none}}
 
-/* M8.37n 图谱缩放时图例/统计/提示柔化，hover 恢复（腾出视野又不丢参考） */
+/* M8.37n 图谱缩放时图例/状态柔化，hover 恢复（腾出视野又不丢参考） */
 .graph-stage.gz-zoomed .graph-legend,
-.graph-stage.gz-zoomed .hint{opacity:.3;transition:opacity .35s var(--ease)}
+.graph-stage.gz-zoomed .graph-status{opacity:.32;transition:opacity .35s var(--ease)}
 .graph-stage.gz-zoomed .graph-legend:hover,
-.graph-stage.gz-zoomed .hint:hover{opacity:1}
+.graph-stage.gz-zoomed .graph-status:hover{opacity:1}
 /* ==== 首页 · 招牌非遗小型轮播 HOME CAROUSEL ==== */
 .home-carousel{position:relative;overflow:hidden;
   background:radial-gradient(120% 90% at 50% 0%,#2C251C 0%,#1F1A14 55%,#16120D 100%);

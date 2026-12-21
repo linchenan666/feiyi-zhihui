@@ -933,24 +933,7 @@
     });
   }
 
-  /* ================= MAP ================= */
-  var HENAN_LAND =
-    'M 8 52 C 10 42 14 34 22 28 C 26 24 30 18 36 14 C 42 10 48 8 54 7 ' +
-    'C 60 6 66 9 70 14 C 73 17 78 22 84 30 C 88 36 90 42 89 50 C 88 56 86 62 84 68 ' +
-    'C 82 74 82 80 80 86 C 78 90 72 92 66 90 C 58 88 52 86 46 84 C 40 82 36 84 30 84 ' +
-    'C 24 84 18 80 14 74 C 10 68 8 60 8 52 Z';
-
-  var CITY_OFFSET = {};
-  function dotPos(it) {
-    /* 真实坐标优先（HENAN_ITEM_LOC 经纬度投影），无则落城市质心 */
-    var c = HENAN_ITEM_LOC[it.id] || HENAN_CITY_LABELS[it.region] || { x: 50, y: 50 };
-    var arr = CITY_OFFSET[it.region] || (CITY_OFFSET[it.region] = []);
-    var k = arr.length;
-    arr.push(it.id);
-    var offs = [[0, -3.6], [0, 0], [0, 3.6], [0, -6.6], [0, 6.6]];
-    var o = offs[k % offs.length];
-    return { x: c.x + o[0], y: c.y + o[1] };
-  }
+  /* ================= MAP · 数据层 ================= */
 
   function cityItems() {
     var m = {};
@@ -1033,6 +1016,640 @@
       '</div>';
   }
 
+  /* ================= MAP · ECharts 2D / 3D ================= */
+  /* 色带：宣纸 → 淡金 → 赭石 → 朱砂 → 深朱，5 档对应 0-4 项 */
+  var MAP_COLORS = ["#E8DFC9", "#D8C39B", "#C08350", "#B03A2E", "#7A1F16"];
+  /* 2D 纸浮雕：每档 [受光面, 背光面]，纵向渐变，模拟纸张凸起后的受光差异 */
+  var MAP_PAPER = [
+    ["#F5EBD3", "#E9D9B2"],
+    ["#F0E3C2", "#DFCCA4"],
+    ["#DCC59C", "#C9A978"],
+    ["#C26846", "#A03820"],
+    ["#8D2816", "#5C120A"]
+  ];
+  var MAP_MAX_COUNT = 4;
+  /* 3D 立柱：比版图更亮的金—朱色阶，保证在深色板块上仍是视觉焦点 */
+  var MAP_BAR_COLORS = ["#E8DFC9", "#EBC667", "#E0A84A", "#D9772F", "#C0392B"];
+  /* 立柱从 z=0 起，底部会被 regionHeight 厚的板块埋住，露出高度 = n * BAR_STEP。
+     regionHeight 别小于 1：底板与顶面太近会 z-fighting，外轮廓出现纸屑状锯齿 */
+  var BAR_BASE_3D = 0.3, BAR_STEP_3D = 1.6;
+  var mapChart = null, mapMode = "2d";
+  var mapResizeObs = null, mapFpsStop = null;
+  var mapZoomChart = null, mapZoomModal = null;
+  var _mapDotOffsets = null;
+
+  function mapCityCounts() {
+    var groups = cityItems(), out = {};
+    Object.keys(groups).forEach(function (k) { out[k] = groups[k].length; });
+    return out;
+  }
+  function mapColor(n) {
+    var i = Math.max(0, Math.min(MAP_MAX_COUNT, n | 0));
+    return MAP_COLORS[i];
+  }
+  /* 纸浮雕填充：取档内中间调，留 8% 透明度让宣纸底透上来，形成吸墨层次 */
+  function mapPaperFill(n) {
+    var i = Math.max(0, Math.min(MAP_MAX_COUNT, n | 0));
+    var p = MAP_PAPER[i];
+    return mixRgba(p[0], p[1], 0.40, 0.92);
+  }
+  function mixRgba(a, b, t, al) {
+    function hx(v) { v = v.replace("#", ""); return [0, 2, 4].map(function (k) { return parseInt(v.substr(k, 2), 16); }); }
+    var A = hx(a), B = hx(b);
+    return "rgba(" + A.map(function (v, k) { return Math.round(v + (B[k] - v) * t); }).join(",") + "," + al + ")";
+  }
+  /* 金色流光：hover 与列表联动共用的高光渐变 */
+  function mapGoldFill() {
+    return {
+      type: "linear", x: 0, y: 0, x2: 0, y2: 1,
+      colorStops: [
+        { offset: 0, color: "#FBEDC4" },
+        { offset: 0.52, color: "#E4C274" },
+        { offset: 1, color: "#C9A227" }
+      ]
+    };
+  }
+  /* hover 高光：同档位色向亮端收，再掺一成纸色提亮。
+     不能靠去掉 alpha —— 静止态半透明叠在纸上本来就亮，改成不透明反而更暗 */
+  function mapHoverFill(n) {
+    var i = Math.max(0, Math.min(MAP_MAX_COUNT, n | 0));
+    var p = MAP_PAPER[i];
+    return mixHex6(mixHex6(p[0], p[1], 0.22), "#FFF8E8", 0.14);
+  }
+  /* 3D 棱柱填充：与 2D 同源色阶，但向受光端再收一档，抵掉 lambert 光照压暗。
+     必须返回 #RRGGBB —— ECharts GL 的 shader 不认 rgba() 字符串，会解析成灰白 */
+  function map3DHex(n) {
+    var i = Math.max(0, Math.min(MAP_MAX_COUNT, n | 0));
+    return mixHex6(MAP_PAPER[i][0], MAP_PAPER[i][1], 0.26);
+  }
+  function map3DFill(n) {
+    return map3DHex(n);
+  }
+  function mixHex6(a, b, t) {
+    function hex(v) { v = v.replace("#", ""); return [0, 2, 4].map(function (k) { return parseInt(v.substr(k, 2), 16); }); }
+    var A = hex(a), B = hex(b);
+    return "#" + A.map(function (v, k) {
+      var n = Math.round(v + (B[k] - v) * t).toString(16);
+      return n.length < 2 ? "0" + n : n;
+    }).join("");
+  }
+  /* 3D 棱柱描边：与 2D 同一套两档金（GL 只吃 hex，alpha 由光照决定） */
+  function map3DBorder(n) {
+    return (n >= 3) ? "#ECBE5C" : "#CA9C3E";
+  }
+  function mixHex(a, b, t) {
+    function hex(v) { v = v.replace("#", ""); return [0, 2, 4].map(function (k) { return parseInt(v.substr(k, 2), 16); }); }
+    var A = hex(a), B = hex(b);
+    return "rgb(" + A.map(function (v, k) { return Math.round(v + (B[k] - v) * t); }).join(",") + ")";
+  }
+  /* 衬线体地市名，字间插细空格拉开字距 */
+  function mapRegionLabel(n) {
+    return function (p) {
+      return (p.name || "").replace("市", "").split("").join("\u2005");
+    };
+  }
+  function catLabel(id) {
+    for (var i = 0; i < cats.length; i++) { if (cats[i].id === id) return cats[i].label; }
+    return id;
+  }
+  var _henanMapReady = false;
+  function ensureHenanMap() {
+    if (_henanMapReady) return true;
+    if (typeof echarts === "undefined" || !echarts.registerMap) return false;
+    try {
+      echarts.registerMap("henan", HENAN_GEO);
+      _henanMapReady = true;
+      return true;
+    } catch (e) {
+      console.error("[非遗地图] 省界数据注册失败:", e);
+      return false;
+    }
+  }
+  function hasWebGL() {
+    try {
+      var c = document.createElement("canvas");
+      return !!(window.WebGLRenderingContext && (c.getContext("webgl") || c.getContext("experimental-webgl")));
+    } catch (e) { return false; }
+  }
+  function geoFeature(name) {
+    for (var i = 0; i < HENAN_GEO.features.length; i++) {
+      if (HENAN_GEO.features[i].properties.name === name) return HENAN_GEO.features[i];
+    }
+    return null;
+  }
+  /* 同城多点环形散开：真实经纬度不动，只在屏幕上按序号绕圈 */
+  function mapDotOffsets() {
+    if (_mapDotOffsets) return _mapDotOffsets;
+    var groups = cityItems(), out = {};
+    Object.keys(groups).forEach(function (ck) {
+      var arr = groups[ck], n = arr.length;
+      arr.forEach(function (it, i) {
+        if (n <= 1) { out[it.id] = [0, 0]; return; }
+        var ang = -Math.PI / 2 + i * (Math.PI * 2 / n);
+        var r = n === 2 ? 10 : 12;
+        out[it.id] = [Math.cos(ang) * r, Math.sin(ang) * r];
+      });
+    });
+    _mapDotOffsets = out;
+    return out;
+  }
+  function buildMapRegions(counts) {
+    return HENAN_GEO.features.map(function (f) {
+      var full = f.properties.name;
+      var n = counts[full.replace("市", "")] || 0;
+      var dark = n >= 3;
+      return {
+        name: full,
+        itemStyle: {
+          areaColor: mapPaperFill(n),
+          /* 深色块配暖亮金，浅色块配沉金，保证两侧都能读出"金线" */
+          borderColor: dark ? "rgba(232,183,80,.92)" : "rgba(206,158,60,.86)",
+          borderWidth: dark ? 1.35 : 1.1,
+          shadowBlur: 5.5,
+          shadowColor: "rgba(58,38,20,.34)",
+          shadowOffsetY: 2.2
+        },
+        /* 深色块用米色字，浅色块用墨褐字；都带极淡描边做柔化 */
+        label: {
+          color: dark ? "#F6E7C9" : "#4A3B28",
+          fontSize: 11,
+          fontWeight: 500,
+          fontFamily: "\"Noto Serif SC\",\"Songti SC\",serif",
+          textBorderColor: dark ? "rgba(52,18,10,.40)" : "rgba(255,250,238,.58)",
+          textBorderWidth: 1.6,
+          formatter: mapRegionLabel(n)
+        },
+        emphasis: {
+          itemStyle: {
+            areaColor: mapHoverFill(n),
+            borderColor: "rgba(214,172,74,.96)",
+            borderWidth: 1.5,
+            shadowBlur: 17,
+            shadowColor: "rgba(196,152,44,.62)",
+            shadowOffsetY: 0
+          },
+          label: {
+            color: "#FCF2D8", fontSize: 12.5, fontWeight: 600,
+            textBorderColor: "rgba(56,20,10,.58)", textBorderWidth: 2
+          }
+        }
+      };
+    });
+  }
+  function mapTooltipHtml(p) {
+    if (p.seriesType === "scatter") {
+      var it = itemById[p.data && p.data.id];
+      if (!it) return "";
+      return '<div class="mt-city">' + it.name + '</div>' +
+             '<div class="mt-meta">' + catLabel(it.category) + ' · ' + it.region + '</div>' +
+             '<div class="mt-hint">点击查看详情</div>';
+    }
+    if (p.seriesType === "bar3D") {
+      return '<div class="mt-city">' + (p.name || "") + '<i>' + Math.round((((p.value && p.value[2]) || 0) - BAR_BASE) / BAR_STEP) + ' 项</i></div>' +
+             '<div class="mt-hint">点击查看城市详情</div>';
+    }
+    var full = p.name || "";
+    var arr = cityItems()[full.replace("市", "")] || [];
+    var head = '<div class="mt-city">' + full + '<i>' + arr.length + ' 项</i></div>';
+    if (!arr.length) return head + '<div class="mt-empty">暂无招牌非遗收录</div>';
+    return head + '<div class="mt-list">' + arr.map(function (x) {
+      return '<div class="mt-row"><b>' + x.name + '</b><span>' + catLabel(x.category) + '</span></div>';
+    }).join("") + '</div><div class="mt-hint">点击查看城市详情</div>';
+  }
+  var MAP_TOOLTIP_STYLE = {
+    trigger: "item",
+    backgroundColor: "rgba(251,245,231,.985)",
+    borderColor: "rgba(166,124,46,.55)",
+    borderWidth: 1,
+    padding: [10, 12],
+    textStyle: { color: "#2A241C", fontSize: 12, fontFamily: "inherit" },
+    extraCssText: "box-shadow:0 16px 38px rgba(32,20,8,.34),0 2px 7px rgba(32,20,8,.16);border-radius:3px;max-width:268px;",
+    formatter: mapTooltipHtml
+  };
+
+  /* 点位数据：底衬只给 3 档以上的深色地市（朱砂点落在深红块里会被吞，垫一圈纸色）；
+     浅色地市对比本来就够，加了反而是一片白花。
+     isDim(it) 用于聚焦：返回 true 的点隐藏，底衬连阴影一起去掉 */
+  function mapDotsData(counts, offs, isDim) {
+    var bed = byId.filter(function (it) {
+      return (counts[(it.region || "").replace("市", "")] || 0) >= 3;
+    }).map(function (it) {
+      var g = HENAN_ITEM_GEO[it.id] || [113.4, 34.2];
+      var o = {
+        name: it.name,
+        id: it.id,
+        value: g,
+        symbolOffset: offs[it.id] || [0, 0],
+        itemStyle: { color: "#FBF3DE", borderWidth: 0, shadowBlur: 5, shadowColor: "rgba(34,14,6,.52)" }
+      };
+      if (isDim && isDim(it)) { o.itemStyle.opacity = 0; o.itemStyle.shadowBlur = 0; }
+      return o;
+    });
+    var dots = byId.map(function (it) {
+      var g = HENAN_ITEM_GEO[it.id] || [113.4, 34.2];
+      var o = {
+        name: it.name,
+        id: it.id,
+        value: g,
+        symbolOffset: offs[it.id] || [0, 0],
+        itemStyle: { color: "#C93B2A", borderColor: "#E2BC63", borderWidth: 1.8, shadowBlur: 7, shadowColor: "rgba(36,14,6,.46)" },
+        emphasis: { scale: 1.7, itemStyle: { color: "#EFC24A", borderColor: "#FFF3D2", borderWidth: 2, shadowBlur: 18, shadowColor: "rgba(255,214,120,.92)" } }
+      };
+      if (isDim && isDim(it)) { o.itemStyle.opacity = 0; o.emphasis = { scale: 1, itemStyle: { opacity: 0 } }; }
+      return o;
+    });
+    return { bed: bed, dots: dots };
+  }
+
+  function buildMap2DOption() {
+    var counts = mapCityCounts(), offs = mapDotOffsets();
+    var dd = mapDotsData(counts, offs, null);
+    return {
+      backgroundColor: "transparent",
+      animationDuration: 600,
+      animationDurationUpdate: 170,
+      animationEasingUpdate: "cubicOut",
+      tooltip: MAP_TOOLTIP_STYLE,
+      geo: {
+        map: "henan",
+        zlevel: 0,
+        roam: false,
+        layoutCenter: ["50%", "50%"],
+        layoutSize: "98%",
+        itemStyle: {
+          areaColor: mapPaperFill(0),
+          borderColor: "rgba(206,158,60,.86)", borderWidth: 1.1,
+          shadowBlur: 5.5, shadowColor: "rgba(70,44,20,.30)", shadowOffsetY: 2.2
+        },
+        label: {
+          show: true, color: "#4A3B28", fontSize: 11, fontWeight: 500,
+          fontFamily: "\"Noto Serif SC\",\"Songti SC\",serif",
+          textBorderColor: "rgba(255,250,238,.58)", textBorderWidth: 1.6,
+          formatter: mapRegionLabel(0)
+        },
+        emphasis: {
+          label: { show: true, color: "#FCF2D8", fontSize: 12.5, fontWeight: 600, textBorderColor: "rgba(56,20,10,.58)", textBorderWidth: 2 },
+          itemStyle: {
+            areaColor: mapHoverFill(0),
+            borderColor: "rgba(214,172,74,.96)", borderWidth: 1.5,
+            shadowBlur: 17, shadowColor: "rgba(196,152,44,.62)", shadowOffsetY: 0
+          }
+        },
+        select: { disabled: true },
+        regions: buildMapRegions(counts),
+        /* geo 组件不吃顶层 tooltip，必须自己挂一份，否则只显示地名 */
+        tooltip: MAP_TOOLTIP_STYLE
+      },
+      series: [{
+        id: "map-dots-bed",
+        name: "点位底衬",
+        type: "scatter",
+        coordinateSystem: "geo",
+        geoIndex: 0,
+        symbol: "circle",
+        symbolSize: 12.5,
+        zlevel: 1, z: 7,
+        silent: true,
+        data: dd.bed
+      }, {
+        id: "map-dots",
+        name: "非遗点位",
+        type: "scatter",
+        coordinateSystem: "geo",
+        geoIndex: 0,
+        symbol: "circle",
+        symbolSize: 9,
+        zlevel: 1, z: 8,
+        data: dd.dots
+      }]
+    };
+  }
+
+  /* ---- 聚焦（2D）：悬停一个地市，其余地市退到纸面里、别市的点位收起；
+     悬停一个点位，其余点位收起、地市不动。用 setOption 局部更新，不重建实例 ---- */
+  var _mapFocusKey = "", _mapFocusTimer = null;
+
+  function applyMapFocus(state) {
+    if (!mapChart || mapMode !== "2d") return;
+    var key = state ? (state.kind + ":" + (state.name || state.id)) : "";
+    if (key === _mapFocusKey) return;
+    _mapFocusKey = key;
+
+    var counts = mapCityCounts(), offs = mapDotOffsets();
+    var hitId = (state && state.kind === "item") ? state.id : "";
+    var hitCity = "";
+    if (state && state.kind === "region") hitCity = state.name.replace("市", "");
+    else if (hitId) {
+      for (var i = 0; i < byId.length; i++) {
+        if (byId[i].id === hitId) { hitCity = (byId[i].region || "").replace("市", ""); break; }
+      }
+    }
+
+    var regions = buildMapRegions(counts).map(function (r) {
+      if (!state) return r;
+      var ck = r.name.replace("市", "");
+      if (ck === hitCity) return r;
+      /* 虚化 = 丢掉原色阶，统一压成淡墨轮廓：只留形状和边界，
+         聚光落在一个地市上时不会再有第二个色块跟它抢视线 */
+      r.itemStyle.areaColor = "rgba(228,216,193,.46)";
+      r.itemStyle.borderColor = "rgba(172,144,100,.40)";
+      r.itemStyle.borderWidth = 1;
+      r.itemStyle.shadowBlur = 0;
+      r.itemStyle.shadowOffsetY = 0;
+      r.label.color = "rgba(74,59,40,.34)";
+      return r;
+    });
+
+    var dim = state ? function (it) {
+      if (state.kind === "region") return (it.region || "").replace("市", "") !== hitCity;
+      return it.id !== hitId;
+    } : null;
+    var dd = mapDotsData(counts, offs, dim);
+
+    mapChart.setOption({
+      geo: { regions: regions },
+      series: [
+        { id: "map-dots-bed", data: dd.bed },
+        { id: "map-dots", data: dd.dots }
+      ]
+    }, { lazyUpdate: true });
+  }
+
+  /* mouseout 与 mouseover 之间常有 1 帧空档：先挂起 40ms，落到下一个目标就撤销，避免闪一下 */
+  function mapFocusSoon(state) {
+    if (_mapFocusTimer) { clearTimeout(_mapFocusTimer); _mapFocusTimer = null; }
+    applyMapFocus(state);
+  }
+  function mapFocusRestore() {
+    if (_mapFocusTimer) clearTimeout(_mapFocusTimer);
+    _mapFocusTimer = setTimeout(function () {
+      _mapFocusTimer = null;
+      applyMapFocus(null);
+    }, 40);
+  }
+
+  function buildMap3DOption() {
+    var counts = mapCityCounts();
+    /* 棱柱地图：改用 map3D series（geo3D 作为组件不派发 click/mouseover，
+       只有 series 才有标准交互事件）。抬升高度 = BAR_BASE_3D + n * BAR_STEP_3D。 */
+    var regions = HENAN_GEO.features.map(function (f) {
+      var full = f.properties.name;
+      var n = counts[full.replace("市", "")] || 0;
+      var light = n >= 3;
+      return {
+        name: full,
+        height: BAR_BASE_3D + n * BAR_STEP_3D,
+        itemStyle: {
+          color: map3DFill(n),
+          /* 与 2D 同一套两档金：深色块亮金、浅色块沉金 */
+          borderColor: map3DBorder(n),
+          borderWidth: 1,
+          opacity: 1
+        },
+        label: {
+          show: true,
+          color: light ? "#F9F1DE" : "#3B3226",
+          fontSize: 11,
+          textBorderColor: light ? "rgba(50,16,10,.6)" : "rgba(255,250,238,.6)",
+          textBorderWidth: 1.4
+        },
+        emphasis: {
+          itemStyle: { color: "#C9A227" },
+          label: { color: "#2A1F12", fontSize: 13, textBorderWidth: 0 }
+        }
+      };
+    });
+
+    return {
+      backgroundColor: "transparent",
+      tooltip: MAP_TOOLTIP_STYLE,
+      series: [{
+        type: "map3D",
+        name: "河南非遗",
+        map: "henan",
+        regionHeight: BAR_BASE_3D,
+        shading: "lambert",
+        itemStyle: { color: map3DFill(0), borderColor: "#CA9C3E", borderWidth: 1, opacity: 1 },
+        data: HENAN_GEO.features.map(function (f) {
+          var full = f.properties.name;
+          var n = counts[full.replace("\u5e02", "")] || 0;
+          return { name: full, value: n, height: BAR_BASE_3D + n * BAR_STEP_3D, itemStyle: { color: map3DFill(n), borderColor: map3DBorder(n) } };
+        }),
+        regions: regions,
+        label: {
+          show: true, color: "#3B3226", fontSize: 11, distance: 0.4,
+          formatter: function (p) { return (p.name || "").replace("市", ""); }
+        },
+        emphasis: { label: { show: true, fontSize: 13 }, itemStyle: { color: "#C9A227" } },
+        light: {
+          main: { intensity: 0.82, shadow: true, shadowQuality: "medium", alpha: 48, beta: 20 },
+          ambient: { intensity: 0.66 }
+        },
+        viewControl: {
+          alpha: 46, beta: -10, distance: map3DDistance(), minDistance: 60, maxDistance: 220,
+          rotateSensitivity: 1, zoomSensitivity: 1, panSensitivity: 0,
+          autoRotate: false, damping: 0
+        },
+        groundPlane: { show: false },
+        postEffect: { enable: false },
+        temporalSuperSampling: { enable: false }
+      }]
+    };
+  }
+
+  /* 相机距离跟着容器走：容器越窄把相机拉得越远，避免棱柱伸出画布 */
+  function map3DDistance() {
+    var w = (mapChart && mapChart.getWidth()) || 916;
+    /* 窄容器里版图会顶到左右边，把相机拉远留出纸边 */
+    return w < 700 ? 116 : 96;
+  }
+  function showMapLoading(on) {
+    var el = $("#map-loading");
+    if (el) el.classList.toggle("show", !!on);
+  }
+  function startMapFps() {
+    var frames = 0, last = performance.now(), alive = true;
+    function loop() {
+      if (!alive) return;
+      frames++;
+      var now = performance.now();
+      if (now - last >= 1000) {
+        console.log("[非遗地图 3D] fps≈" + Math.round(frames * 1000 / (now - last)) + "  pixelRatio=" + Math.min(window.devicePixelRatio || 1, 1));
+        frames = 0; last = now;
+      }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+    return function () { alive = false; };
+  }
+  function syncCityRow(fullName) {
+    var short = fullName ? fullName.replace("市", "") : null;
+    $$(".city-row").forEach(function (row) {
+      row.classList.toggle("on", !!short && row.getAttribute("data-city") === short);
+    });
+  }
+
+  /* geo3D 不支持原生 tooltip，这里用一个跟随指针的 HTML 气泡补上 */
+  function map3DTipEl() {
+    var host = $("#map-chart");
+    if (!host) return null;
+    var el = document.getElementById("map-3d-tip");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "map-3d-tip";
+      el.className = "map-3d-tip";
+      host.appendChild(el);
+    }
+    return el;
+  }
+  function showMap3DTip(fullName, x, y) {
+    var el = map3DTipEl();
+    if (!el) return;
+    el.innerHTML = mapTooltipHtml({ componentType: "geo3D", name: fullName });
+    el.classList.add("show");
+    var host = el.parentNode;
+    var w = el.offsetWidth, h = el.offsetHeight;
+    var lx = x + 16, ly = y + 14;
+    if (lx + w > host.clientWidth - 8) lx = Math.max(8, x - w - 14);
+    if (ly + h > host.clientHeight - 8) ly = Math.max(8, y - h - 12);
+    el.style.left = lx + "px";
+    el.style.top = ly + "px";
+  }
+  function hideMap3DTip() {
+    var el = document.getElementById("map-3d-tip");
+    if (el) el.classList.remove("show");
+  }
+
+  function initMapChart(mode) {
+    var el = $("#map-chart");
+    if (!el) return;
+    if (!ensureHenanMap()) { console.error("[非遗地图] 缺少 ECharts 或省界数据，无法渲染"); return; }
+    if (mapChart) { mapChart.dispose(); mapChart = null; }
+    if (mapFpsStop) { mapFpsStop(); mapFpsStop = null; }
+    mapMode = mode;
+
+    if (mode === "3d" && !hasWebGL()) { mapMode = "2d"; mode = "2d"; }
+
+    /* 宣纸质感 2D / 3D 共用；3D canvas 透明，纸底从底下透出来 */
+    var _cv = $("#map-canvas");
+    if (_cv) {
+      _cv.classList.add("paper");
+      _cv.classList.toggle("mode-3d", mode === "3d");
+    }
+
+    try {
+      mapChart = echarts.init(el, null, {
+        /* 2D 用 SVG：渐变按各自图形 bbox 计算，地市内部才能真出受光渐变；3D 必须 canvas/WebGL */
+        renderer: mode === "2d" ? "svg" : "canvas",
+        devicePixelRatio: mode === "3d" ? Math.min(window.devicePixelRatio || 1, 1) : (window.devicePixelRatio || 1)
+      });
+    } catch (e) {
+      mapChart = null;
+      if (mode === "3d") { mapMode = "2d"; initMapChart("2d"); }
+      return;
+    }
+
+    if (mode === "2d") {
+      mapChart.setOption(buildMap2DOption(), true);
+      _mapFocusKey = "";
+      mapChart.on("click", function (p) {
+        if (p.seriesType === "scatter") { location.hash = "#/item/" + p.data.id; return; }
+        if (p.name) location.hash = "#/region/" + encodeURIComponent(p.name);
+      });
+      mapChart.on("mouseover", function (p) {
+        if (p.componentType === "geo" && p.name) {
+          mapFocusSoon({ kind: "region", name: p.name });
+          syncCityRow(p.name);
+        } else if (p.seriesType === "scatter" && p.data && p.data.id) {
+          mapFocusSoon({ kind: "item", id: p.data.id });
+          syncCityRow(p.data.region || null);
+        }
+      });
+      mapChart.on("mouseout", function () { mapFocusRestore(); syncCityRow(null); });
+      mapChart.on("globalout", function () { applyMapFocus(null); syncCityRow(null); });
+    } else {
+      try {
+        mapChart.setOption(buildMap3DOption(), true);
+      } catch (e) {
+        mapMode = "2d"; initMapChart("2d"); return;
+      }
+      mapChart.on("click", function (p) { if (p.name) location.hash = "#/region/" + encodeURIComponent(p.name); });
+      /* map3D 是 series，原生 tooltip 与 mouseover 都可用，这里只做右侧列表联动 */
+      mapChart.on("mouseover", function (p) { if (p && p.name) syncCityRow(p.name); });
+      mapChart.on("mouseout", function () { syncCityRow(null); });
+      mapChart.on("globalout", function () { syncCityRow(null); });
+      mapFpsStop = startMapFps();
+    }
+
+    var sw = $("#map-mode-switch");
+    if (sw) {
+      Array.prototype.forEach.call(sw.querySelectorAll("button"), function (b) {
+        b.classList.toggle("on", b.getAttribute("data-mode") === mode);
+      });
+    }
+  }
+
+  function switchMapMode(mode) {
+    if (mode === mapMode) return;
+    if (mode === "3d" && !hasWebGL()) return;
+    showMapLoading(true);
+    var run = function () { initMapChart(mode); showMapLoading(false); };
+    /* 3D 要编译 shader，多等两帧再初始化，避免首帧白屏 */
+    if (mode === "3d") requestAnimationFrame(function () { requestAnimationFrame(run); });
+    else run();
+  }
+
+  function bindMapSwitch() {
+    var sw = $("#map-mode-switch");
+    if (!sw) return;
+    Array.prototype.forEach.call(sw.querySelectorAll("button"), function (b) {
+      var m = b.getAttribute("data-mode");
+      if (m === "3d" && !hasWebGL()) { b.disabled = true; b.title = "当前设备不支持 3D"; }
+      b.addEventListener("click", function () { switchMapMode(m); });
+    });
+  }
+
+  function bindMapListHover() {
+    $$(".city-row").forEach(function (row) {
+      var full = row.getAttribute("data-city") + "市";
+      row.addEventListener("mouseenter", function () {
+        if (mapChart && mapMode === "2d") {
+          mapChart.dispatchAction({ type: "highlight", geoIndex: 0, name: full });
+          mapFocusSoon({ kind: "region", name: full });
+        }
+        syncCityRow(full);
+      });
+      row.addEventListener("mouseleave", function () {
+        if (mapChart && mapMode === "2d") {
+          mapChart.dispatchAction({ type: "downplay", geoIndex: 0, name: full });
+          applyMapFocus(null);
+        }
+        syncCityRow(null);
+      });
+    });
+  }
+
+  function bindMapResize() {
+    if (window.__feiyiMapResizeBound) return;
+    window.__feiyiMapResizeBound = true;
+    window.addEventListener("resize", debounce(function () {
+      if (mapChart) {
+        mapChart.resize();
+        if (mapMode === "3d") {
+          mapChart.setOption({ series: [{ viewControl: { distance: map3DDistance() } }] });
+        }
+      }
+      if (mapZoomChart) mapZoomChart.resize();
+    }, 140));
+  }
+  function debounce(fn, wait) {
+    var t = null;
+    return function () {
+      clearTimeout(t);
+      t = setTimeout(fn, wait);
+    };
+  }
+
   function renderMap() {
     var el = $("#view-map");
     var groups = cityItems();
@@ -1042,6 +1659,11 @@
     var catCounts = Object.keys(catMap).map(function (k) { return { name: k, n: catMap[k] }; })
       .sort(function (a, b) { return b.n - a.n; })
       .map(function (x) { x.pct = Math.round(x.n / byId.length * 100); return x; });
+    var legend = [0, 1, 2, 3, 4].map(function (n) {
+      var p = MAP_PAPER[n];
+      return '<b style="background:linear-gradient(180deg,' + p[0] + ' 0%,' + p[1] + ' 100%)">' + n + '</b>';
+    }).join("");
+    if (mapChart) { mapChart.dispose(); mapChart = null; }
     el.innerHTML =
       '<div class="section-wrap map-view">' +
         '<div class="map-bg" aria-hidden="true"><i class="mb-l"></i><i class="mb-l"></i><i class="mb-l"></i><i class="mb-l"></i></div>' +
@@ -1050,20 +1672,29 @@
         '<div class="section-head rv">' +
           '<div class="kicker">02 · 非遗地图</div>' +
           '<h2 class="section-title">河南版图上的文化坐标</h2>' +
-          '<p class="section-sub">' + ichStats().item + '项招牌非遗分布在中原大地的' + ichStats().city + '个地市。悬停标点查看项目，点击进入详情。</p>' +
+          '<p class="section-sub">' + ichStats().item + '项招牌非遗分布在中原大地的' + ichStats().city + '个地市。悬停地市查看清单，点击进入城市详情，切换 3D 看版图起伏。</p>' +
         '</div>' +
         '<div class="map-layout">' +
           '<div class="rv" style="--d:.1s">' +
             '<div class="map-zoom-wrap">' +
-              '<div class="map-canvas" id="map-canvas"></div>' +
+              '<div class="map-canvas" id="map-canvas">' +
+                '<i class="map-paper-ink" aria-hidden="true"></i>' +
+                '<i class="map-paper-mark" aria-hidden="true">豫见非遗</i><i class="map-paper-seal" aria-hidden="true">豫</i>' +
+                '<div class="map-chart" id="map-chart"></div>' +
+                '<i class="map-paper-grain" aria-hidden="true"></i>' +
+                '<div class="map-mode-switch" id="map-mode-switch" role="group" aria-label="地图显示模式">' +
+                  '<button type="button" data-mode="2d" class="on">2D</button>' +
+                  '<button type="button" data-mode="3d">3D</button>' +
+                '</div>' +
+                '<div class="map-loading" id="map-loading"><i></i><span>正在铺开版图</span></div>' +
+                '<div class="map-legend" id="map-legend">' +
+                  '<span class="ml-scale"><i>项目数</i>' + legend + '</span>' +
+                  '<span class="ml-note">真实行政区划边界 · 坐标 GCJ-02</span>' +
+                '</div>' +
+              '</div>' +
               '<button class="map-zoom-btn" type="button" id="map-zoom-btn" aria-label="放大地图交互查看" aria-haspopup="dialog">' +
                 '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/><path d="M10.5 8v5M8 10.5h5"/></svg>放大' +
               '</button>' +
-            '</div>' +
-            '<div class="map-legend">' +
-              '<span><i style="background:#B03A2E"></i>国家级非遗项目</span>' +
-              '<span><i style="background:#A67C2E"></i>悬停高亮</span>' +
-              '<span>真实行政区划 · 坐标基于公开地理数据</span>' +
             '</div>' +
           '</div>' +
           '<div class="city-col">' +
@@ -1091,281 +1722,94 @@
           '</div>' +
         '</div>' +
       '</div>';
-    drawMap();
-    bindMapZoom();
+
+    showMapLoading(true);
+    bindMapSwitch();
+    bindMapListHover();
+    bindMapResize();
+
+    /* 容器要等布局完成才有宽高：双 rAF + 300ms 定时兜底，保证只初始化一次 */
+    var booted = false;
+    function bootMap() {
+      if (booted) return;
+      booted = true;
+      try { initMapChart("2d"); }
+      catch (e) {
+        console.error("[非遗地图] 初始化失败:", e);
+        var ld = $("#map-loading");
+        if (ld) { var sp = ld.querySelector("span"); if (sp) sp.textContent = "地图初始化失败：" + ((e && e.message) || e); }
+      }
+      showMapLoading(false);
+    }
+    requestAnimationFrame(function () { requestAnimationFrame(bootMap); });
+    setTimeout(bootMap, 300);
     observeReveals(el);
+  }
+
+  /* ---- 放大地图：全屏模态里单独开一个 ECharts 实例，支持滚轮缩放与拖拽漫游 ---- */
+  function zoomEsc2(ev) { if (ev.key === "Escape") closeMapZoom(); }
+  function openMapZoom() {
+    if (mapZoomModal) { closeMapZoom(); return; }
+    mapZoomModal = document.createElement("div");
+    mapZoomModal.className = "map-zoom-modal";
+    mapZoomModal.setAttribute("role", "dialog");
+    mapZoomModal.setAttribute("aria-modal", "true");
+    mapZoomModal.setAttribute("aria-label", "河南非遗地图放大查看");
+    mapZoomModal.innerHTML =
+      '<button class="zoom-close" type="button" aria-label="关闭放大地图"></button>' +
+      '<div class="map-zoom-stage">' +
+        '<div class="map-zoom-view" id="map-zoom-chart"></div>' +
+        '<div class="zoom-hint">滚轮缩放 · 拖拽平移</div>' +
+      '</div>';
+    document.body.appendChild(mapZoomModal);
+    document.body.style.overflow = "hidden";
+    var was = document.activeElement;
+    mapZoomModal.querySelector(".zoom-close").focus();
+
+    mapZoomModal.querySelector(".zoom-close").addEventListener("click", function () { closeMapZoom(was); });
+    mapZoomModal.addEventListener("click", function (ev) { if (ev.target === mapZoomModal) closeMapZoom(was); });
+    document.addEventListener("keydown", zoomEsc2);
+
+    requestAnimationFrame(function () {
+      if (!mapZoomModal) return;
+      mapZoomModal.classList.add("show");
+      var box = document.getElementById("map-zoom-chart");
+      if (!box) return;
+      if (!ensureHenanMap()) { closeMapZoom(was); return; }
+      mapZoomChart = echarts.init(box, null, { renderer: "canvas" });
+      var opt = buildMap2DOption();
+      opt.geo.roam = true;
+      opt.geo.zoom = 1.06;
+      opt.geo.label.fontSize = 14;
+      opt.series[0].symbolSize = 11;
+      mapZoomChart.setOption(opt, true);
+      mapZoomChart.on("click", function (p) {
+        if (p.seriesType === "scatter") { closeMapZoom(was); location.hash = "#/item/" + p.data.id; return; }
+        if (p.name) { closeMapZoom(was); location.hash = "#/region/" + encodeURIComponent(p.name); }
+      });
+    });
+  }
+  function closeMapZoom(restoreFocus) {
+    if (!mapZoomModal) return;
+    document.removeEventListener("keydown", zoomEsc2);
+    document.body.style.overflow = "";
+    if (mapZoomChart) { mapZoomChart.dispose(); mapZoomChart = null; }
+    var m = mapZoomModal;
+    mapZoomModal = null;
+    m.classList.remove("show");
+    setTimeout(function () {
+      if (m.parentNode) m.parentNode.removeChild(m);
+      var b = $("#map-zoom-btn");
+      if (restoreFocus && restoreFocus.focus) restoreFocus.focus();
+      else if (b) b.focus();
+    }, 380);
   }
   function bindMapZoom() {
     var btn = $("#map-zoom-btn");
     if (!btn) return;
     btn.addEventListener("click", openMapZoom);
   }
-  /* ===== 地图放大查看器：滚轮缩放（光标锚点）· 拖拽平移 · 原有点选保留 ===== */
-  var zoomModal = null, zoomStage = null, zoomView = null;
-  var zs = 1.7, ztx = 0, zty = 0;
-  var drag = null;
-  function openMapZoom() {
-    if (zoomModal) { closeMapZoom(); return; }
-    zoomModal = document.createElement("div");
-    zoomModal.className = "map-zoom-modal";
-    zoomModal.setAttribute("role", "dialog");
-    zoomModal.setAttribute("aria-modal", "true");
-    zoomModal.setAttribute("aria-label", "河南非遗地图放大查看");
-    zoomModal.innerHTML =
-      '<button class="zoom-close" type="button" aria-label="关闭放大地图"></button>' +
-      '<div class="map-zoom-stage">' +
-        '<div class="map-zoom-view">' + mapSvgHtml() + '</div>' +
-        '<div class="map-label-card"></div>' +
-        '<div class="zoom-ctrl">' +
-          '<button type="button" class="zoom-in" aria-label="放大">+</button>' +
-          '<button type="button" class="zoom-out" aria-label="缩小">−</button>' +
-          '<button type="button" class="zoom-reset" aria-label="复位">复位</button>' +
-        '</div>' +
-        '<div class="zoom-hint">滚轮缩放 · 拖拽平移</div>' +
-      '</div>';
-    document.body.appendChild(zoomModal);
-    zoomStage = zoomModal.querySelector(".map-zoom-stage");
-    zoomView = zoomModal.querySelector(".map-zoom-view");
-    bindMapInteractions(zoomStage);
-    requestAnimationFrame(function () { zoomModal.classList.add("show"); });
-    document.body.style.overflow = "hidden";
-    var was = document.activeElement;
-    zoomModal.querySelector(".zoom-close").focus();
-    /* 关闭路径 */
-    function close() { closeMapZoom(was); }
-    zoomModal.querySelector(".zoom-close").addEventListener("click", close);
-    zoomModal.addEventListener("click", function (ev) { if (ev.target === zoomModal) close(); });
-    document.addEventListener("keydown", zoomEsc);
-    /* 初始居中：scale 以左上为原点放大，translate 回补一半溢出量 */
-    var rect = zoomStage.getBoundingClientRect();
-    ztx = rect.width / 2 * (1 - zs);
-    zty = rect.height / 2 * (1 - zs);
-    applyZoom();
-    /* 滚轮缩放：以光标为锚点 */
-    zoomStage.addEventListener("wheel", function (ev) {
-      ev.preventDefault();
-      var r = zoomStage.getBoundingClientRect();
-      var cx = ev.clientX - r.left, cy = ev.clientY - r.top;
-      var ns = Math.min(5, Math.max(1, zs * (ev.deltaY < 0 ? 1.18 : 1 / 1.18)));
-      ztx = cx - (cx - ztx) * (ns / zs);
-      zty = cy - (cy - zty) * (ns / zs);
-      zs = ns;
-      applyZoom();
-    }, { passive: false });
-    /* 拖拽平移 */
-    zoomStage.addEventListener("pointerdown", function (ev) {
-      /* 点在控件按钮上：不启动拖拽、不捕获指针，保证按钮 click 正常触发 */
-      if (ev.target.closest && ev.target.closest(".zoom-ctrl")) return;
-      drag = { sx: ev.clientX, sy: ev.clientY, tx: ztx, ty: zty };
-      zoomStage.classList.add("dragging");
-      zoomStage.setPointerCapture(ev.pointerId);
-    });
-    zoomStage.addEventListener("pointermove", function (ev) {
-      if (!drag) return;
-      ztx = drag.tx + (ev.clientX - drag.sx);
-      zty = drag.ty + (ev.clientY - drag.sy);
-      applyZoom();
-    });
-    zoomStage.addEventListener("pointerup", function () {
-      drag = null; zoomStage.classList.remove("dragging");
-    });
-    zoomStage.addEventListener("pointercancel", function () {
-      drag = null; zoomStage.classList.remove("dragging");
-    });
-    zoomModal.querySelector(".zoom-in").addEventListener("click", function () {
-      var r = zoomStage.getBoundingClientRect();
-      var cx = r.width / 2, cy = r.height / 2;
-      var ns = Math.min(5, zs * 1.25);
-      ztx = cx - (cx - ztx) * (ns / zs);
-      zty = cy - (cy - zty) * (ns / zs);
-      zs = ns; applyZoom();
-    });
-    zoomModal.querySelector(".zoom-out").addEventListener("click", function () {
-      var r = zoomStage.getBoundingClientRect();
-      var cx = r.width / 2, cy = r.height / 2;
-      var ns = Math.max(1, zs / 1.25);
-      ztx = cx - (cx - ztx) * (ns / zs);
-      zty = cy - (cy - zty) * (ns / zs);
-      zs = ns; applyZoom();
-    });
-    zoomModal.querySelector(".zoom-reset").addEventListener("click", function () {
-      zs = 1.7;
-      var r = zoomStage.getBoundingClientRect();
-      ztx = r.width / 2 * (1 - zs);
-      zty = r.height / 2 * (1 - zs);
-      applyZoom();
-    });
-  }
-  function zoomEsc(ev) {
-    if (ev.key === "Escape") closeMapZoom();
-  }
-  function clampPan() {
-    if (!zoomStage) return;
-    var W = zoomStage.clientWidth, H = zoomStage.clientHeight;
-    if (zs <= 1.001) { ztx = 0; zty = 0; return; }
-    /* 平移边界：地图始终覆盖整个视窗，拖到边缘"顶住"，不露出空白 */
-    ztx = Math.min(0, Math.max(W * (1 - zs), ztx));
-    zty = Math.min(0, Math.max(H * (1 - zs), zty));
-  }
-  function applyZoom() {
-    if (!zoomView) return;
-    clampPan();
-    zoomView.style.transform = "translate(" + ztx + "px," + zty + "px) scale(" + zs + ")";
-    if (zoomModal) {
-      var zi = zoomModal.querySelector(".zoom-in"), zo = zoomModal.querySelector(".zoom-out");
-      if (zi) zi.disabled = zs >= 4.999;
-      if (zo) zo.disabled = zs <= 1.001;
-    }
-  }
-  function closeMapZoom(restoreFocus) {
-    if (!zoomModal) return;
-    document.removeEventListener("keydown", zoomEsc);
-    document.body.style.overflow = "";
-    zoomModal.classList.remove("show");
-    var m = zoomModal;
-    zoomModal = zoomStage = zoomView = null;
-    drag = null; zs = 1.7; ztx = 0; zty = 0;
-    setTimeout(function () {
-      if (m.parentNode) m.parentNode.removeChild(m);
-      if (restoreFocus && restoreFocus.focus) restoreFocus.focus();
-      else { var b = $("#map-zoom-btn"); if (b) b.focus(); }
-    }, 420);
-  }
 
-
-  var _mapSvgCache = null;
-  function mapSvgHtml() {
-    if (_mapSvgCache) return _mapSvgCache;
-    var cityG = Object.keys(HENAN_CITY_PATHS).map(function (ck) {
-      var lb = HENAN_CITY_LABELS[ck];
-      return '<g class="map-city" data-city="' + ck + '" tabindex="0" role="button" aria-label="' + ck + '">' +
-        '<path d="' + HENAN_CITY_PATHS[ck] + '"></path>' +
-        '<text x="' + lb.x + '" y="' + lb.y + '" text-anchor="middle">' + ck.replace("市", "") + '</text>' +
-      '</g>';
-    }).join("");
-    var dots = byId.map(function (it) {
-      var p = dotPos(it);
-      return '<g class="map-dot" data-id="' + it.id + '" tabindex="0" role="button" aria-label="' + it.name + '，' + it.category + '，点击查看详情" transform="translate(' + p.x + ',' + p.y + ')">' +
-        '<circle r="1.9"></circle><text y="-3.6" text-anchor="middle">' + it.name + '</text></g>';
-    }).join("");
-    _mapSvgCache = '<svg viewBox="0 0 ' + HENAN_VIEW.w + ' ' + HENAN_VIEW.h + '" role="img" aria-label="河南非遗分布地图（真实行政区划）">' +
-        '<g class="map-cities">' + cityG + '</g>' +
-        dots +
-      '</svg>';
-    return _mapSvgCache;
-  }
-  function drawMap() {
-    var box = $("#map-canvas");
-    if (!box) return;
-    box.innerHTML = mapSvgHtml() + '<div class="map-label-card" id="map-label"></div>';
-    bindMapInteractions(box);
-
-  }
-
-  function bindMapInteractions(box) {
-    if (!box) return;
-    var label = box.querySelector(".map-label-card");
-    var dots = $$(".map-dot", box);
-    var citiesG = $$(".map-city", box);
-    function cityHot(region) {
-      citiesG.forEach(function (g) {
-        g.classList.toggle("hot", g.getAttribute("data-city") === region);
-      });
-    }
-    function cityClear() { citiesG.forEach(function (g) { g.classList.remove("hot"); }); }
-    function citySelect(ck, on) {
-      citiesG.forEach(function (g) { g.classList.toggle("sel", on && g.getAttribute("data-city") === ck); });
-      dots.forEach(function (d) {
-        var it = itemById[d.getAttribute("data-id")];
-        d.classList.toggle("hot", on && it.region === ck);
-      });
-      $$(".city-row").forEach(function (row) {
-        row.classList.toggle("on", on && row.getAttribute("data-city") === ck);
-      });
-      cityHot(on ? ck : null);
-    }
-    citiesG.forEach(function (g) {
-      g.addEventListener("click", function (ev) {
-        ev.stopPropagation();
-        var ck = g.getAttribute("data-city");
-        location.hash = "#/region/" + encodeURIComponent(ck);
-      });
-    });
-    var svgEl = box.querySelector("svg");
-    if (svgEl) svgEl.addEventListener("click", function () { citySelect(null, false); });
-    dots.forEach(function (d) {
-      var it = itemById[d.getAttribute("data-id")];
-      function setFocus(active) {
-        dots.forEach(function (x) {
-          if (active) x.classList.toggle("dim", x !== active);
-          else x.classList.remove("dim");
-        });
-      }
-      d.addEventListener("mouseenter", function (ev) {
-        dots.forEach(function (x) { x.classList.remove("hot"); });
-        d.classList.add("hot");
-        setFocus(d);
-        label.innerHTML = "<b>" + it.name + "</b><span>" + it.category + " · " + it.region + "</span>";
-        label.classList.add("show");
-        var p = d.getAttribute("transform").match(/translate\(([\d.-]+),([\d.-]+)\)/);
-        var x = parseFloat(p[1]), y = parseFloat(p[2]);
-        var r = box.getBoundingClientRect();
-        label.style.left = (x / 100 * r.width + 14) + "px";
-        label.style.top = (y / 100 * r.height - 14) + "px";
-        $$(".city-row").forEach(function (row) {
-          row.classList.toggle("on", row.getAttribute("data-city") === it.region);
-        });
-        cityHot(it.region);
-      });
-      d.addEventListener("mouseleave", function () {
-        setFocus(null);
-        d.classList.remove("hot");
-        label.classList.remove("show");
-        cityClear();
-      });
-      d.addEventListener("blur", function () { setFocus(null); });
-      d.addEventListener("click", function () { location.hash = "#/item/" + it.id; });
-      d.addEventListener("keydown", function (ev) {
-        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); location.hash = "#/item/" + it.id; }
-      });
-    });
-    $$(".city-row").forEach(function (row) {
-      row.addEventListener("mouseenter", function () {
-        var ck = row.getAttribute("data-city");
-        dots.forEach(function (d) {
-          var it = itemById[d.getAttribute("data-id")];
-          d.classList.toggle("hot", it.region === ck);
-        });
-        cityHot(ck);
-      });
-      row.addEventListener("click", function () {
-        location.hash = "#/region/" + encodeURIComponent(row.getAttribute("data-city") + "市");
-      });
-      row.addEventListener("mouseleave", function () {
-        dots.forEach(function (d) { d.classList.remove("hot"); });
-        cityClear();
-      });
-    });
-    citiesG.forEach(function (g) {
-      var ck = g.getAttribute("data-city");
-      g.addEventListener("mouseenter", function () {
-        dots.forEach(function (d) {
-          var it = itemById[d.getAttribute("data-id")];
-          d.classList.toggle("hot", it.region === ck);
-        });
-        $$(".city-row").forEach(function (row) {
-          row.classList.toggle("on", row.getAttribute("data-city") === ck);
-        });
-      });
-      g.addEventListener("mouseleave", function () {
-        dots.forEach(function (d) { d.classList.remove("hot"); });
-        $$(".city-row").forEach(function (row) { row.classList.remove("on"); });
-      });
-      g.addEventListener("keydown", function (ev) {
-        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); g.click(); }
-      });
-    });
-  }
 
   /* ================= GRAPH ================= */
   function buildGraph() {

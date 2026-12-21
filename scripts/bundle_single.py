@@ -41,6 +41,7 @@ OUT_NAME = "非遗智汇·多彩面板版.html"
 
 # index.html 底部按顺序引用的本地 JS（顺序不能错，后一个文件依赖前一个的全局变量）
 LOCAL_JS = [
+    "vendor/lenis.min.js",
     "data.js",
     "map-data.js",
     "regions-data.js",
@@ -49,6 +50,9 @@ LOCAL_JS = [
     "treasury-audio.js",
     "treasury-process.js",
     "treasury.js",
+    "vendor/echarts.min.js",
+    "vendor/echarts-gl.min.js",
+    "assets/henan-geo.js",
     "vendor/three.min.js",
     "vendor/OrbitControls.min.js",
     "three-showcase.js",

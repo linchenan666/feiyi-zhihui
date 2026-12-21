@@ -884,7 +884,7 @@ body.vt-on .view.active{animation:none}
 .map-view .map-zoom-wrap{flex:1;min-height:0;display:flex;flex-direction:column}
 .map-view .map-canvas{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;margin:0;padding:6px}
 .map-view .map-canvas svg{width:100%;height:100%;display:block}
-.map-view .map-legend{margin-top:12px;flex:none;position:absolute;left:14px;bottom:8px;z-index:6;gap:12px;background:rgba(20,16,12,.55);padding:6px 12px;border-radius:2px;font-size:11px}
+.map-view .map-legend{position:absolute;left:14px;bottom:10px;z-index:6;display:flex;flex-wrap:nowrap;gap:10px;background:rgba(20,16,12,.62);padding:6px 11px;border-radius:2px;font-size:11px;pointer-events:none}
 .map-view .city-list{display:flex;flex-direction:column;justify-content:flex-start;gap:2px}
 .map-view .city-row{padding:10px 4px}
 .map-view .city-row b{font-size:14px}
@@ -1158,7 +1158,8 @@ body:has(.region-bg) footer .foot-meta b{color:#F3D9A4}
 .map-zoom-modal .zoom-close:hover{background:var(--cinnabar);border-color:var(--cinnabar);transform:rotate(90deg)}
 .map-zoom-stage{
   position:relative;width:min(92vw,1240px);height:min(84vh,760px);overflow:hidden;
-  background:var(--paper);border:1px solid var(--gold-2);box-shadow:0 30px 80px rgba(0,0,0,.45);
+  background:radial-gradient(118% 94% at 47% 37%,#FEFAF0 0%,#F8F0DC 42%,#EFE4C8 74%,#E6D8B8 100%);
+  border:1px solid rgba(150,118,58,.52);box-shadow:0 30px 80px rgba(0,0,0,.45);
   cursor:grab;touch-action:none;
   transform:scale(.96);opacity:0;transition:transform .45s var(--ease),opacity .45s var(--ease);
 }
@@ -1187,7 +1188,7 @@ body:has(.region-bg) footer .foot-meta b{color:#F3D9A4}
 .zoom-ctrl .zoom-reset{font-size:13px;letter-spacing:.08em;font-family:var(--serif);color:rgba(244,237,223,.85)}
 .zoom-hint{
   position:absolute;right:22px;bottom:26px;z-index:6;
-  font-size:11px;letter-spacing:.3em;color:rgba(244,237,223,.5);pointer-events:none;
+  font-size:11px;letter-spacing:.3em;color:rgba(74,58,32,.55);pointer-events:none;
 }
 
 /* 中宽屏：导航项放不下时提前收入汉堡菜单（防"省份介绍"式拆行） */
@@ -1220,7 +1221,9 @@ body:has(.region-bg) footer .foot-meta b{color:#F3D9A4}
   transition:padding-left .3s var(--ease),color .3s;
 }
 .city-row:hover{padding-left:12px;color:var(--cinnabar)}
-.city-row b{font-family:var(--serif);font-weight:700;font-size:16px;letter-spacing:.14em}
+.city-row b{font-family:var(--serif);font-weight:700;font-size:16px;letter-spacing:.14em;white-space:nowrap;flex:0 0 auto;text-align:left}
+.city-row>span:not(.count){min-width:0;flex:1 1 auto;text-align:right;overflow-wrap:anywhere}
+.city-row .count{flex:0 0 auto;white-space:nowrap}
 .city-row span{font-size:12px;color:var(--ink-3);letter-spacing:.1em}
 .city-row .count{font-family:var(--serif);color:var(--gold);font-size:13px}
 
@@ -2142,6 +2145,193 @@ body:has(.immerse-bg) footer .foot-meta b,body:has(.item-bg) footer .foot-meta b
   .evo-card{padding:14px 14px 12px}
   .evo-pr::before,.evo-ai::before,.evo-fix::before{position:static;display:block;margin-bottom:3px}
 }
+
+/* ===== ECharts 地图（2026-12 重写） ===== */
+#map-canvas{
+  position:relative;display:block;flex:0 0 auto;min-height:0;
+  height:clamp(360px,58vh,620px);
+  padding:0;overflow:hidden;
+}
+#map-chart{position:absolute;inset:0;width:100%;height:100%;z-index:1}
+#map-chart svg{display:block;width:100%;height:100%}
+#map-canvas canvas{display:block}
+
+/* ---------- 2D 宣纸视觉（2026-12 视觉定制 · 仅 2D） ---------- */
+/* 纸面：米黄径向渐变 + 内阴影模拟纸张厚度 */
+#map-canvas.paper{
+  background:
+    radial-gradient(118% 94% at 47% 37%, #FFFDF4 0%, #FCF6E4 42%, #F4EAD3 74%, #ECDFC2 100%);
+  border:1px solid rgba(150,118,58,.52);
+  box-shadow:
+    inset 0 0 76px rgba(120,88,44,.12),
+    inset 0 0 18px rgba(120,88,44,.08);
+}
+/* 纸纤维 + 颗粒：两层 feTurbulence 以 multiply 叠在渐变上 */
+#map-canvas.paper::before{
+  content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='280'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='280' height='280' filter='url(%23p)' opacity='0.17'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='340' height='340'%3E%3Cfilter id='q'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.011 0.55' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='340' height='340' filter='url(%23q)' opacity='0.09'/%3E%3C/svg%3E");
+  mix-blend-mode:multiply;opacity:.8;
+}
+/* 装裱内框 + 边缘暗角 */
+#map-canvas.paper::after{
+  content:"";position:absolute;inset:6px;z-index:2;pointer-events:none;
+  border:1px solid rgba(150,118,58,.34);
+  box-shadow:inset 0 0 34px rgba(122,90,46,.11);
+  background:
+    radial-gradient(42% 46% at 0% 0%,rgba(58,40,24,.09),rgba(58,40,24,0) 72%),
+    radial-gradient(42% 46% at 100% 0%,rgba(58,40,24,.06),rgba(58,40,24,0) 72%),
+    radial-gradient(44% 50% at 0% 100%,rgba(58,40,24,.08),rgba(58,40,24,0) 74%),
+    radial-gradient(44% 50% at 100% 100%,rgba(58,40,24,.07),rgba(58,40,24,0) 74%);
+}
+/* 左上水墨晕、右下朱砂印 */
+.map-paper-ink{
+  position:absolute;left:3.2%;top:4.5%;z-index:2;pointer-events:none;display:none;
+  width:150px;height:126px;
+  background:radial-gradient(closest-side,rgba(62,44,28,.13),rgba(62,44,28,.05) 54%,rgba(62,44,28,0) 78%);
+  filter:blur(14px);
+}
+.map-paper-seal{
+  position:absolute;right:20px;bottom:26px;z-index:3;pointer-events:none;display:none;
+  width:42px;height:42px;line-height:40px;text-align:center;
+  font-family:var(--serif);font-size:19px;font-weight:900;color:#A3211A;
+  border:1.6px solid rgba(163,33,26,.72);border-radius:2px;opacity:.62;
+  box-shadow:inset 0 0 9px rgba(169,49,36,.13);
+}
+.paper .map-paper-seal{display:block}
+/* 右下题款：竖排小字，与钤印组成题款+印章 */
+.map-paper-mark{
+  position:absolute;right:28px;bottom:80px;z-index:3;
+  pointer-events:none;display:none;writing-mode:vertical-rl;
+  font-family:var(--serif);font-size:10.5px;font-weight:500;line-height:1;
+  letter-spacing:.44em;color:rgba(96,70,40,.40);
+}
+.paper .map-paper-mark{display:block}
+/* 纸颗粒覆盖层：盖在地市之上，让版图与纸面同一层质感 */
+.map-paper-grain{
+  position:absolute;inset:0;z-index:2;pointer-events:none;display:none;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='1.6' intercept='-0.30'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23p)' opacity='0.24'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='q'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.26' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='1.3' intercept='-0.22'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='320' height='320' filter='url(%23q)' opacity='0.16'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.008 0.42' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23f)' opacity='0.13'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(90deg,rgba(126,96,52,.075) 0 1px,transparent 1px 7px);
+  mix-blend-mode:multiply;opacity:.74;
+}
+.paper .map-paper-grain{display:block}
+/* 浅底上的切换按钮与图例改墨色 */
+#map-canvas.paper .map-mode-switch{
+  border-color:rgba(150,118,58,.45);background:rgba(250,245,232,.76);
+  -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);
+}
+#map-canvas.paper .map-mode-switch button{color:rgba(74,58,32,.68)}
+#map-canvas.paper .map-mode-switch button+button{border-left-color:rgba(150,118,58,.26)}
+#map-canvas.paper .map-mode-switch button.on{color:#FBF5E5;background:#A8791F}
+#map-canvas.paper .map-legend{
+  background:rgba(250,245,232,.70);color:rgba(74,58,32,.72);
+  border:1px solid rgba(150,118,58,.20);
+  -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+}
+#map-canvas.paper .map-legend .ml-scale i{color:rgba(74,58,32,.62)}
+#map-canvas.paper .map-legend .ml-note{color:rgba(74,58,32,.42)}
+#map-canvas.paper .map-legend .ml-scale b{box-shadow:inset 0 0 0 1px rgba(120,92,48,.32)}
+
+/* 2D / 3D 切换 */
+.map-mode-switch{
+  position:absolute;right:12px;top:12px;z-index:7;display:flex;
+  border:1px solid rgba(214,178,102,.42);background:rgba(20,16,12,.60);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  border-radius:2px;overflow:hidden;
+}
+.map-mode-switch button{
+  appearance:none;-webkit-appearance:none;border:0;background:transparent;
+  color:rgba(244,237,223,.62);font-family:var(--sans);font-size:11px;
+  letter-spacing:.14em;padding:6px 13px;cursor:pointer;
+  transition:color .2s var(--ease),background .2s var(--ease);
+}
+.map-mode-switch button+button{border-left:1px solid rgba(214,178,102,.28)}
+.map-mode-switch button.on{color:#2A1F12;background:#E0B04F}
+.map-mode-switch button:disabled{opacity:.32;cursor:not-allowed}
+.map-mode-switch button:focus-visible{outline:2px solid #E0B04F;outline-offset:-2px}
+
+/* 切换时的加载遮罩 */
+.map-loading{
+  position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;gap:10px;
+  background:rgba(20,16,12,.52);color:#F3D9A4;font-size:11px;letter-spacing:.2em;
+  opacity:0;visibility:hidden;transition:opacity .28s var(--ease),visibility .28s;
+  pointer-events:none;
+}
+.map-loading.show{opacity:1;visibility:visible}
+.map-loading i{
+  width:13px;height:13px;border:1.5px solid rgba(243,217,164,.32);border-top-color:#F3D9A4;
+  border-radius:50%;animation:mapSpin .8s linear infinite;
+}
+@keyframes mapSpin{to{transform:rotate(360deg)}}
+
+/* 色带图例 */
+.map-legend .ml-scale{display:inline-flex;align-items:center;white-space:nowrap;flex:none}
+.map-legend .ml-scale i{
+  display:inline;width:auto;height:auto;border-radius:0;
+  font-style:normal;font-size:11px;color:rgba(244,237,223,.55);
+  letter-spacing:.1em;margin-right:9px;white-space:nowrap;flex:none;
+}
+.map-legend .ml-scale b{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:30px;height:17px;font-size:10px;font-weight:600;color:#2A1F12;line-height:1;letter-spacing:.02em;
+}
+.map-legend .ml-scale b:first-of-type{border-radius:2px 0 0 2px}
+.map-legend .ml-scale b:last-of-type{border-radius:0 2px 2px 0}
+.map-legend .ml-note{color:rgba(244,237,223,.45);font-size:11px}
+
+/* ECharts tooltip 内排版（宣纸底） */
+.mt-city{
+  font-family:var(--serif);font-size:15px;font-weight:600;color:#2E2113;
+  display:flex;align-items:baseline;justify-content:space-between;gap:18px;
+  min-width:158px;margin-bottom:6px;line-height:1.3;letter-spacing:.03em;
+}
+.mt-city i{font-style:normal;font-size:10.5px;color:#A93124;letter-spacing:.1em;flex:none}
+.mt-meta{font-size:11px;color:#6B5B45;margin-bottom:3px;letter-spacing:.03em}
+.mt-list{display:flex;flex-direction:column;gap:4px;margin-top:2px}
+.mt-row{
+  display:flex;justify-content:space-between;align-items:baseline;gap:18px;
+  font-size:12.5px;color:#2A241C;line-height:1.5;
+}
+.mt-row b{font-weight:500;letter-spacing:.01em}
+.mt-row span{color:#8E7C5E;font-size:10.5px;flex:none;letter-spacing:.06em}
+.mt-hint{
+  margin-top:8px;padding-top:7px;border-top:1px solid rgba(166,124,46,.28);
+  font-size:10px;color:#8E7C5E;letter-spacing:.12em;
+}
+.mt-hint::after{content:" ›";letter-spacing:0}
+.mt-empty{font-size:11px;color:#8E7C5E;line-height:1.6;letter-spacing:.03em}
+
+/* 3D 自绘悬停气泡（geo3D 无原生 tooltip） */
+.map-3d-tip{
+  position:absolute;left:0;top:0;z-index:8;pointer-events:none;
+  max-width:264px;padding:10px 12px;border-radius:3px;
+  background:rgba(250,246,236,.975);border:1px solid rgba(166,124,46,.55);
+  box-shadow:0 14px 34px rgba(20,16,12,.34);
+  opacity:0;visibility:hidden;transition:opacity .16s var(--ease),visibility .16s;
+}
+.map-3d-tip.show{opacity:1;visibility:visible}
+
+/* 放大模态里的图表容器 */
+#map-zoom-chart{width:100%;height:100%;display:block}
+
+/* 窄屏：地图降到 46vh，避免撑出横向滚动 */
+@media (max-width:860px){
+  #map-canvas{height:clamp(300px,46vh,430px);min-height:300px}
+  .map-mode-switch{right:8px;top:8px}
+  .map-mode-switch button{padding:6px 10px}
+}
+@media (max-width:520px){
+  #map-canvas{height:clamp(280px,42vh,360px)}
+  .map-legend .ml-note{display:none}
+  /* 窄屏版图铺得满，水墨晕与印章会压住地市 */
+  .paper .map-paper-ink,.paper .map-paper-seal,.paper .map-paper-mark{display:none}
+      .map-mode-switch{transform:scale(.86);transform-origin:top right}
+}
+
 </style>
 </head>
 <body>
@@ -2235,7 +2425,7 @@ body:has(.immerse-bg) footer .foot-meta b,body:has(.item-bg) footer .foot-meta b
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
+<script src="vendor/lenis.min.js"></script>
 <script src="data.js"></script>
 <script src="map-data.js"></script>
 <script src="regions-data.js"></script>
@@ -2244,6 +2434,9 @@ body:has(.immerse-bg) footer .foot-meta b,body:has(.item-bg) footer .foot-meta b
 <script src="treasury-audio.js"></script>
 <script src="treasury-process.js"></script>
 <script src="treasury.js"></script>
+<script src="vendor/echarts.min.js"></script>
+<script src="vendor/echarts-gl.min.js"></script>
+<script src="assets/henan-geo.js"></script>
 <script src="vendor/three.min.js"></script>
 <script src="vendor/OrbitControls.min.js"></script>
 <script src="three-showcase.js"></script>

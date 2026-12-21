@@ -2808,63 +2808,588 @@ var G_W = 1440, G_H = 900, G_CX = 720, G_CY = 470;
     });
   }
 
-  /* ================= 文创生成（本地生成工坊 · M7 本地合成，远程接口预留） ================= */
-  var createIdx = 0, createStyle = "mogu", createSeed = Math.random();
+/* ================= 文创工坊 · 印坊（2026-12 重做：4 种形制 · 纯本地 Canvas 合成） ================= */
+  var createIdx = 0, createStyle = "mogu", createKind = "poster";
+  var createScale = 2, createSigned = true;
+  var createQuery = "", createFilter = "all";
+  var createWall = [];
+  var _createImg = { url: "", el: null };
+  var _paperCache = {};
+
   var CREATE_STYLES = [
-    { id: "mogu", label: "水墨", veil: "rgba(33,29,24,.10)", frame: "#211D18" },
-    { id: "zhusha", label: "朱砂", veil: "rgba(176,58,46,.20)", frame: "#B03A2E" },
-    { id: "miaojin", label: "描金", veil: "rgba(166,124,46,.22)", frame: "#A67C2E" },
-    { id: "tapian", label: "拓印", dark: true, veil: "rgba(27,23,20,.30)", frame: "#EDE3CE" }
+    { id: "mogu", label: "水墨", veil: "rgba(33,29,24,.09)", frame: "rgba(33,29,24,.55)", gray: true,
+      paper: "#F4EDDF", ink: "#211D18", sub: "#8A6A32", accent: "#B03A2E" },
+    { id: "zhusha", label: "朱砂", veil: "rgba(176,58,46,.15)", frame: "rgba(176,58,46,.62)", gray: false,
+      paper: "#F3EADA", ink: "#2A1C18", sub: "#9C3E32", accent: "#B03A2E" },
+    { id: "miaojin", label: "描金", veil: "rgba(166,124,46,.14)", frame: "rgba(166,124,46,.68)", gray: false,
+      paper: "#EFE4CE", ink: "#2B2216", sub: "#8E6A2A", accent: "#A67C2E" },
+    { id: "tapian", label: "拓印", veil: "rgba(20,16,13,.22)", frame: "rgba(237,227,206,.55)", gray: true, dark: true,
+      paper: "#1D1814", ink: "#EDE3CE", sub: "#C9A95C", accent: "#C45342" }
   ];
+
+  var CREATE_KINDS = [
+    { id: "poster", label: "立轴海报", w: 900, h: 1200, ratio: "3 : 4" },
+    { id: "seal", label: "朱印", w: 800, h: 800, ratio: "1 : 1" },
+    { id: "bookmark", label: "书签", w: 600, h: 1400, ratio: "3 : 7" },
+    { id: "ticket", label: "入场券", w: 1200, h: 600, ratio: "2 : 1" }
+  ];
+
   function createStyleObj() {
     for (var i = 0; i < CREATE_STYLES.length; i++) if (CREATE_STYLES[i].id === createStyle) return CREATE_STYLES[i];
     return CREATE_STYLES[0];
   }
+  function createKindObj() {
+    for (var i = 0; i < CREATE_KINDS.length; i++) if (CREATE_KINDS[i].id === createKind) return CREATE_KINDS[i];
+    return CREATE_KINDS[0];
+  }
+  function _p2(n) { return (n < 10 ? "0" : "") + n; }
+  function _p3(n) { return (n < 100 ? "0" : "") + _p2(n); }
+  function _rng(seed) {
+    var s = seed >>> 0;
+    return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  }
+  function _coreName(n) { return String(n).replace(/[（(][^）)]*[）)]/g, "").trim(); }
+  function _cut(ctx, text, maxW) {
+    if (ctx.measureText(text).width <= maxW) return text;
+    var out = "";
+    for (var i = 0; i < text.length; i++) {
+      if (ctx.measureText(out + text.charAt(i) + "…").width > maxW) break;
+      out += text.charAt(i);
+    }
+    return out + "…";
+  }
+  function _fitFs(ctx, text, maxW, base, min, weight, family) {
+    var fs = base;
+    while (fs > min) {
+      ctx.font = weight + " " + fs + "px " + family;
+      if (ctx.measureText(text).width <= maxW) break;
+      fs -= 2;
+    }
+    return fs;
+  }
+  function _wrapBal(ctx, text, maxW, maxLines) {
+    if (ctx.measureText(text).width <= maxW) return [text];
+    var n = text.length, half = Math.floor(n / 2), best = -1;
+    var punct = /[，、；。！？：,]/;
+    for (var d = 0; d < n; d++) {
+      var k1 = half - d, k2 = half + d;
+      if (k1 > 0 && punct.test(text.charAt(k1 - 1))) { best = k1; break; }
+      if (k2 < n && punct.test(text.charAt(k2 - 1))) { best = k2; break; }
+    }
+    if (best < 0) best = half;
+    var l1 = text.slice(0, best).trim(), l2 = text.slice(best).trim();
+    if (ctx.measureText(l1).width > maxW) return _wrap(ctx, text, maxW, maxLines);
+    if (ctx.measureText(l2).width > maxW) l2 = _cut(ctx, l2, maxW);
+    return [l1, l2];
+  }
+  function _wrap(ctx, text, maxW, maxLines) {
+    var out = [], line = "";
+    for (var i = 0; i < text.length; i++) {
+      var t = line + text.charAt(i);
+      if (ctx.measureText(t).width > maxW && line) {
+        out.push(line);
+        line = text.charAt(i);
+        if (out.length === maxLines - 1) break;
+      } else { line = t; }
+    }
+    if (line && out.length < maxLines) out.push(line);
+    return out;
+  }
 
+  /* 纸面：底色 + 固定种子纸纹（按物理像素生成，避免放大虚化） */
+  function _paper(ctx, W, H, st) {
+    ctx.fillStyle = st.paper;
+    ctx.fillRect(0, 0, W, H);
+    var key = Math.round(W * createScale) + "x" + Math.round(H * createScale) + (st.dark ? "d" : "l");
+    if (!_paperCache[key]) {
+      var oc = document.createElement("canvas");
+      oc.width = Math.round(W * createScale);
+      oc.height = Math.round(H * createScale);
+      var o = oc.getContext("2d");
+      var r = _rng(20261221);
+      var n = Math.round(oc.width * oc.height / 620);
+      for (var i = 0; i < n; i++) {
+        o.fillStyle = st.dark ? "rgba(255,248,232," + (r() * 0.055).toFixed(3) + ")"
+                              : "rgba(33,29,24," + (r() * 0.048).toFixed(3) + ")";
+        o.fillRect(r() * oc.width, r() * oc.height, 1.6, 1.6);
+      }
+      _paperCache[key] = oc;
+    }
+    ctx.drawImage(_paperCache[key], 0, 0, W, H);
+    /* 四周极淡的压边，像纸上压出的痕迹 */
+    var g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, Math.max(W, H) * 0.78);
+    g.addColorStop(0, "rgba(0,0,0,0)");
+    g.addColorStop(1, st.dark ? "rgba(0,0,0,.30)" : "rgba(60,44,26,.10)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    if (st.dark) {
+      ctx.strokeStyle = "rgba(226,196,132,.34)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, W - 2, H - 2);
+    }
+  }
+
+  function _imgCover(ctx, img, x, y, w, h, st) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    if (img && img.width) {
+      var iw = img.width, ih = img.height, sc = Math.max(w / iw, h / ih);
+      var sw = w / sc, sh = h / sc;
+      var sx = (iw - sw) / 2, sy = (ih - sh) / 2;
+      if (st.gray) {
+        var oc = document.createElement("canvas");
+        oc.width = Math.round(w * createScale);
+        oc.height = Math.round(h * createScale);
+        var o = oc.getContext("2d");
+        o.imageSmoothingQuality = "high";
+        o.drawImage(img, sx, sy, sw, sh, 0, 0, oc.width, oc.height);
+        try {
+          var d = o.getImageData(0, 0, oc.width, oc.height);
+          for (var p = 0; p < d.data.length; p += 4) {
+            var v = d.data[p] * 0.299 + d.data[p + 1] * 0.587 + d.data[p + 2] * 0.114;
+            v = (v - 128) * 1.10 + 136;
+            v = v < 0 ? 0 : v > 255 ? 255 : v;
+            d.data[p] = d.data[p + 1] = d.data[p + 2] = v;
+          }
+          o.putImageData(d, 0, 0);
+        } catch (e) { }
+        ctx.drawImage(oc, x, y, w, h);
+      } else {
+        ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+      }
+    } else {
+      ctx.fillStyle = st.dark ? "rgba(237,227,206,.10)" : "rgba(33,29,24,.07)";
+      ctx.fillRect(x, y, w, h);
+    }
+    if (st.veil) { ctx.fillStyle = st.veil; ctx.fillRect(x, y, w, h); }
+    ctx.restore();
+    if (st.frame) {
+      ctx.strokeStyle = st.frame;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    }
+  }
+
+  function _vText(ctx, text, cx, y0, fs, step, color) {
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.font = "700 " + fs + "px 'Noto Serif SC','Songti SC',serif";
+    for (var i = 0; i < text.length; i++) ctx.fillText(text.charAt(i), cx, y0 + i * step);
+    ctx.restore();
+  }
+
+  function _seal(ctx, x, y, size, color, ch) {
+    ctx.save();
+    ctx.translate(x + size / 2, y + size / 2);
+    ctx.rotate(-0.045);
+    ctx.translate(-size / 2, -size / 2);
+    ctx.shadowColor = "rgba(0,0,0,.26)";
+    ctx.shadowBlur = size * 0.22;
+    ctx.shadowOffsetY = size * 0.05;
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, size, size);
+    ctx.shadowColor = "transparent";
+    ctx.strokeStyle = "rgba(247,241,226,.52)";
+    ctx.lineWidth = Math.max(1, size * 0.016);
+    ctx.strokeRect(size * 0.085, size * 0.085, size * 0.83, size * 0.83);
+    ctx.fillStyle = "#F7F1E2";
+    ctx.font = "900 " + Math.round(size * 0.50) + "px 'Noto Serif SC','Songti SC',serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(ch, size / 2, size / 2 + size * 0.035);
+    ctx.restore();
+  }
+
+  /* ---------- 形制 1 · 立轴海报 900×1200 ---------- */
+  function pcPoster(ctx, W, H, it, st, img) {
+    _paper(ctx, W, H, st);
+    var PAD = 72, R = W - PAD;
+
+    ctx.fillStyle = st.accent;
+    ctx.fillRect(PAD, 72, 46, 4);
+
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = st.sub;
+    ctx.font = "600 17px 'Noto Sans SC','PingFang SC',sans-serif";
+    ctx.fillText("中原遗珍 · 第 " + _p2(createIdx + 1) + " 号", PAD, 110);
+    ctx.textAlign = "right";
+    ctx.font = "500 15px 'Noto Sans SC','PingFang SC',sans-serif";
+    ctx.fillText("HENAN ICH · 2026", R, 110);
+
+    /* 竖排标题 */
+    var nm = _coreName(it.name);
+    var cols = nm.length > 6 ? 2 : 1;
+    var per = Math.ceil(nm.length / cols);
+    var fs = per <= 2 ? 58 : per <= 4 ? 50 : 44;
+    var step = fs * 1.22, colW = fs * 1.26;
+    var x0 = PAD + fs * 0.62;
+    var yFig0 = 136, yFig1 = 888;
+    var y0 = yFig0 + Math.max(0, (yFig1 - yFig0 - per * step) / 2) + 18;
+    for (var c = 0; c < cols; c++) {
+      _vText(ctx, nm.substr(c * per, per), x0 + c * colW, y0, fs, step, st.ink);
+    }
+
+    /* 主图 592×752 */
+    _imgCover(ctx, img, 236, 136, 592, 752, st);
+    ctx.textAlign = "right";
+    ctx.fillStyle = st.sub;
+    ctx.font = "400 13px 'Noto Sans SC',sans-serif";
+    ctx.fillText("AI 工笔示意 · 非原物", R, 914);
+
+    /* 一句话 · 最多两行 */
+    ctx.textAlign = "left";
+    ctx.fillStyle = st.ink;
+    ctx.font = "500 22px 'Noto Serif SC',serif";
+    var q = String(it.tagline || "").trim();
+    var ql = _wrapBal(ctx, q, 748, 2);
+    for (var li = 0; li < ql.length; li++) ctx.fillText(ql[li], PAD, 956 + li * 34);
+
+    ctx.strokeStyle = st.dark ? "rgba(237,227,206,.22)" : "rgba(33,29,24,.20)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(PAD, 1024);
+    ctx.lineTo(R, 1024);
+    ctx.stroke();
+
+    var colsData = [["门  类", it.category], ["地  市", it.region], ["级  别", it.level]];
+    for (var i = 0; i < colsData.length; i++) {
+      var cx = PAD + i * 248;
+      ctx.fillStyle = st.sub;
+      ctx.font = "500 13.5px 'Noto Sans SC',sans-serif";
+      ctx.fillText(colsData[i][0], cx, 1056);
+      ctx.fillStyle = st.ink;
+      ctx.font = "600 20px 'Noto Serif SC',serif";
+      ctx.fillText(_cut(ctx, colsData[i][1], 230), cx, 1088);
+    }
+
+    ctx.fillStyle = st.ink;
+    ctx.font = "600 17px 'Noto Serif SC',serif";
+    ctx.fillText("非遗智汇 · 河南非遗智能数字展厅", PAD, 1136);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = st.sub;
+    ctx.font = "500 12px 'Noto Sans SC',sans-serif";
+    ctx.fillText("HENAN INTANGIBLE CULTURAL HERITAGE", R, 1168);
+
+    if (createSigned) _seal(ctx, 736, 790, 84, it.accent || st.accent, "豫");
+  }
+
+  /* ---------- 形制 2 · 朱印 800×800 ---------- */
+  function pcSeal(ctx, W, H, it, st) {
+    _paper(ctx, W, H, st);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = st.sub;
+    ctx.font = "600 14px 'Noto Sans SC',sans-serif";
+    ctx.fillText("河 南 非 遗 · 朱 印 记", W / 2, 76);
+
+    var S = 568, X = 116, Y = 104;
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,.24)";
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 9;
+    ctx.fillStyle = it.accent || st.accent;
+    ctx.fillRect(X, Y, S, S);
+    ctx.restore();
+
+    var r = _rng(20261221 + createIdx * 97);
+    for (var i = 0; i < 24; i++) {
+      ctx.fillStyle = "rgba(247,241,226," + (0.025 + r() * 0.075).toFixed(3) + ")";
+      ctx.fillRect(X + r() * S, Y + r() * S, 4 + r() * 26, 3 + r() * 12);
+    }
+    ctx.strokeStyle = "rgba(247,241,226,.50)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(X + 22, Y + 22, S - 44, S - 44);
+
+    var nm = _coreName(it.name);
+    var len = nm.length;
+    var per = len <= 2 ? len : len <= 4 ? 2 : 3;
+    var fs = len <= 2 ? 196 : len <= 4 ? 146 : len <= 6 ? 112 : 94;
+    var stepY = fs * 1.06;
+    var colCount = Math.ceil(len / per);
+    var colW = fs * 1.08;
+    var startX = X + S / 2 - ((colCount - 1) * colW) / 2;
+    var startY = Y + S / 2 - ((per - 1) * stepY) / 2;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#F7F1E2";
+    for (var c = 0; c < colCount; c++) {
+      var seg = nm.substr(c * per, per);
+      for (var k = 0; k < seg.length; k++) {
+        ctx.font = "900 " + fs + "px 'Noto Serif SC','Songti SC',serif";
+        ctx.fillText(seg.charAt(k), startX + c * colW, startY + k * stepY);
+      }
+    }
+
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = st.ink;
+    ctx.font = "600 19px 'Noto Serif SC',serif";
+    ctx.fillText(it.category + " · " + it.region, W / 2, 722);
+    ctx.fillStyle = st.sub;
+    ctx.font = "500 13px 'Noto Sans SC',sans-serif";
+    ctx.fillText("NO." + _p2(createIdx + 1) + "    HENAN ICH 2026", W / 2, 752);
+  }
+
+  /* ---------- 形制 3 · 书签 600×1400 ---------- */
+  function pcBookmark(ctx, W, H, it, st, img) {
+    _paper(ctx, W, H, st);
+    ctx.beginPath();
+    ctx.arc(300, 44, 12, 0, Math.PI * 2);
+    ctx.fillStyle = st.dark ? "rgba(0,0,0,.34)" : "rgba(33,29,24,.10)";
+    ctx.fill();
+    ctx.strokeStyle = st.sub;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    var nm = _coreName(it.name);
+    var cols = nm.length > 6 ? 2 : 1;
+    var per = Math.ceil(nm.length / cols);
+    var fs = per <= 2 ? 62 : per <= 4 ? 54 : 46;
+    var step = fs * 1.24, colW = fs * 1.3;
+    var startX = 300 - ((cols - 1) * colW) / 2;
+    for (var c = 0; c < cols; c++) {
+      _vText(ctx, nm.substr(c * per, per), startX + c * colW, 124, fs, step, st.ink);
+    }
+
+    var yFig = 124 + Math.min(per, nm.length) * step + 44;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = st.sub;
+    ctx.font = "500 14px 'Noto Sans SC',sans-serif";
+    ctx.fillText(String(it.en || "").toUpperCase(), 300, yFig - 18);
+
+    var fw = 496, fh = 720;
+    _imgCover(ctx, img, 52, yFig, fw, fh, st);
+
+    var yb = yFig + fh;
+    ctx.fillStyle = st.sub;
+    ctx.font = "400 12px 'Noto Sans SC',sans-serif";
+    ctx.fillText("AI 工笔示意 · 非原物", 300, yb + 26);
+
+    ctx.strokeStyle = st.dark ? "rgba(237,227,206,.20)" : "rgba(33,29,24,.18)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(52, yb + 50);
+    ctx.lineTo(548, yb + 50);
+    ctx.stroke();
+
+    if (createSigned) _seal(ctx, 268, yb + 68, 64, it.accent || st.accent, "豫");
+
+    ctx.fillStyle = st.ink;
+    ctx.font = "600 17px 'Noto Serif SC',serif";
+    ctx.fillText(it.category + " · " + it.region, 300, yb + 176);
+    ctx.fillStyle = st.sub;
+    ctx.font = "400 11px 'Noto Sans SC',sans-serif";
+    ctx.fillText("HENAN INTANGIBLE CULTURAL HERITAGE · 2026", 300, yb + 200);
+  }
+
+  /* ---------- 形制 4 · 入场券 1200×600 ---------- */
+  function pcTicket(ctx, W, H, it, st, img) {
+    _paper(ctx, W, H, st);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.fillStyle = "#000";
+    for (var hx = 26; hx < W; hx += 56) {
+      ctx.beginPath(); ctx.arc(hx, 0, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(hx, H, 9, 0, Math.PI * 2); ctx.fill();
+    }
+    for (var vy = 82; vy < H - 40; vy += 56) {
+      ctx.beginPath(); ctx.arc(0, vy, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(W, vy, 9, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    _imgCover(ctx, img, 48, 48, 340, 504, st);
+
+    var TX = 416, TW = 344;
+    var nm = _coreName(it.name);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = st.ink;
+    var lines = _wrap(ctx, nm, TW, 2);
+    var tfs = 52;
+    while (tfs > 32) {
+      ctx.font = "700 " + tfs + "px 'Noto Serif SC','Songti SC',serif";
+      if (ctx.measureText(lines[0]).width <= TW) break;
+      tfs -= 2;
+    }
+    ctx.font = "700 " + tfs + "px 'Noto Serif SC','Songti SC',serif";
+    for (var i2 = 0; i2 < lines.length; i2++) ctx.fillText(lines[i2], TX, 156 + i2 * (tfs * 1.14));
+
+    var yAfter = 156 + (lines.length - 1) * tfs * 1.14 + 42;
+    ctx.fillStyle = st.sub;
+    ctx.font = "500 13px 'Noto Sans SC',sans-serif";
+    ctx.fillText(_cut(ctx, String(it.en || "").toUpperCase(), TW), TX, yAfter);
+
+    ctx.strokeStyle = st.dark ? "rgba(237,227,206,.20)" : "rgba(33,29,24,.18)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(TX, yAfter + 24);
+    ctx.lineTo(TX + TW, yAfter + 24);
+    ctx.stroke();
+
+    var rows = [["门 类", it.category], ["地 市", it.region], ["级 别", it.level]];
+    for (var r = 0; r < rows.length; r++) {
+      var ry = yAfter + 66 + r * 48;
+      ctx.fillStyle = st.sub;
+      ctx.font = "500 12px 'Noto Sans SC',sans-serif";
+      ctx.fillText(rows[r][0], TX, ry);
+      ctx.fillStyle = st.ink;
+      ctx.font = "600 17px 'Noto Serif SC',serif";
+      ctx.fillText(_cut(ctx, rows[r][1], TW - 54), TX + 54, ry);
+    }
+
+    ctx.fillStyle = st.dark ? "rgba(255,255,255,.030)" : "rgba(33,29,24,.030)";
+    ctx.fillRect(788, 0, W - 788, H);
+
+    ctx.save();
+    ctx.setLineDash([7, 7]);
+    ctx.strokeStyle = st.dark ? "rgba(237,227,206,.26)" : "rgba(33,29,24,.24)";
+    ctx.beginPath();
+    ctx.moveTo(788, 26);
+    ctx.lineTo(788, H - 26);
+    ctx.stroke();
+    ctx.restore();
+
+    _vText(ctx, "副券", 1122, 96, 22, 30, st.sub);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = st.sub;
+    ctx.font = "500 12px 'Noto Sans SC',sans-serif";
+    ctx.fillText("NO.", 820, 266);
+    ctx.fillStyle = st.ink;
+    ctx.font = "700 58px 'Noto Serif SC',serif";
+    ctx.fillText(_p3(createIdx + 1), 818, 330);
+    ctx.fillStyle = st.sub;
+    ctx.font = "500 12px 'Noto Sans SC',sans-serif";
+    ctx.fillText("2026.12 · 河南", 820, 368);
+
+    if (createSigned) _seal(ctx, 1028, 424, 88, it.accent || st.accent, "豫");
+
+    ctx.fillStyle = st.sub;
+    ctx.font = "400 11px 'Noto Sans SC',sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText("HENAN ICH · 入场券", W - 30, H - 24);
+  }
+
+  /* ---------- 渲染与交互 ---------- */
   function renderCreate() {
     var el = $("#view-create");
+    var tags = ["全部"].concat(FEIYI_CATEGORIES.map(function (c) { return c.label; }));
     el.innerHTML =
       '<div class="create-bg" aria-hidden="true"></div>' +
       '<div class="create-veil" aria-hidden="true"></div>' +
       '<div class="section-wrap create-view">' +
-        '<div class="section-head rv">' +
-          '<div class="kicker">06 · 本地生成工坊</div>' +
-          '<h2 class="section-title">生成一张非遗海报</h2>' +
-          '<p class="section-sub">选一件珍宝、定一种风格，本地算法即时合成可下载的文创海报；接入图像生成 API 后可升级为在线 AI 创作（接口已预留）。</p>' +
+        '<div class="create-mark" aria-hidden="true">印</div>' +
+        '<div class="create-head">' +
+          '<div>' +
+            '<div class="kicker">06 · 印坊文创</div>' +
+            '<h2 class="section-title">把一方非遗<br>做成能带走的东西</h2>' +
+            '<p class="section-sub">选一件珍宝，定形制与风格，本地 Canvas 即时合成四种文创成品——海报、朱印、书签、入场券。不联网、不上传，断网可用。</p>' +
+          '</div>' +
+          '<div class="ich-count"><b>' + shareN_item() + '</b><span>项非遗 · 4 形制 · 4 风格</span></div>' +
         '</div>' +
-        '<div class="create-layout">' +
-          '<div class="create-panel rv" style="--d:.1s">' +
-            '<h3>创作台</h3>' +
-            '<div class="create-field"><label>选择展品</label>' +
-              '<div class="item-pick" id="create-items">' +
-                byId.map(function (it, k) {
-                  return '<button type="button" data-i="' + k + '" class="' + (k === createIdx ? "on" : "") + '">' + it.name + '</button>';
-                }).join("") +
-              '</div>' +
+        '<div class="wk">' +
+          '<div class="wk-col wk-col--l">' +
+            '<div class="wk-hd">选品册<em id="wk-n">25 项</em></div>' +
+            '<div class="wk-search">' +
+              '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>' +
+              '<input id="wk-q" type="search" placeholder="搜索非遗 / 门类 / 地市" aria-label="搜索非遗">' +
             '</div>' +
-            '<div class="create-field"><label>选择风格</label>' +
-              '<div class="style-pick" id="create-styles">' +
+            '<div class="wk-tags" id="wk-tags">' +
+              tags.map(function (t, i) {
+                return '<button type="button" data-c="' + (i === 0 ? "all" : t) + '" class="' + (i === 0 ? "on" : "") + '">' + t + '</button>';
+              }).join("") +
+            '</div>' +
+            '<div class="wk-list" id="wk-list"></div>' +
+          '</div>' +
+          '<div class="wk-col wk-col--m">' +
+            '<div class="wk-tabs" id="wk-tabs">' +
+              CREATE_KINDS.map(function (k) {
+                return '<button type="button" data-k="' + k.id + '" class="' + (k.id === createKind ? "on" : "") + '">' +
+                  '<span class="wk-shape" aria-hidden="true"></span>' +
+                  '<span class="wk-tx"><b>' + k.label + '</b><em>' + k.ratio + '</em></span>' +
+                  '</button>';
+              }).join("") +
+            '</div>' +
+            '<div class="wk-stage"><canvas id="poster-canvas" aria-label="文创作品预览"></canvas></div>' +
+            '<div class="wk-foot" id="wk-foot"></div>' +
+          '</div>' +
+          '<div class="wk-col wk-col--r">' +
+            '<div class="wk-grp"><label>风 格</label>' +
+              '<div class="wk-seg" id="wk-style" style="grid-auto-flow:row;grid-template-columns:1fr 1fr">' +
                 CREATE_STYLES.map(function (s) {
                   return '<button type="button" data-s="' + s.id + '" class="' + (s.id === createStyle ? "on" : "") + '">' + s.label + '</button>';
                 }).join("") +
               '</div>' +
             '</div>' +
-            '<div class="create-actions">' +
-              '<button class="btn-gen" id="btn-gen" type="button">生成</button>' +
-              '<button class="btn-shuffle" id="btn-shuffle" type="button">换组灵感</button>' +
-              '<button class="btn-save" id="btn-save" type="button">下载 PNG</button>' +
-              '<button class="btn-share" id="btn-share" type="button">复制分享文案</button>' +
+            '<div class="wk-grp"><label>输出尺寸</label>' +
+              '<div class="wk-seg" id="wk-scale">' +
+                '<button type="button" data-v="1" class="' + (createScale === 1 ? "on" : "") + '">1×</button>' +
+                '<button type="button" data-v="2" class="' + (createScale === 2 ? "on" : "") + '">2× 高清</button>' +
+              '</div>' +
             '</div>' +
-          '</div>' +
-          '<div class="create-stage rv" style="--d:.16s">' +
-            '<div class="poster-wrap"><canvas id="poster-canvas" width="900" height="1200" aria-label="文创海报预览"></canvas></div>' +
-            '<div class="poster-caption"><span>本地合成 · <em>零上传</em></span><span>900 × 1200 · 3:4</span></div>' +
+            '<div class="wk-grp"><label>落 款</label>' +
+              '<button type="button" class="wk-sw' + (createSigned ? " on" : "") + '" id="wk-sign" aria-pressed="' + createSigned + '">' +
+                '<span>右下朱印</span><i></i>' +
+              '</button>' +
+            '</div>' +
+            '<div class="wk-act">' +
+              '<button class="p" id="btn-save" type="button">下载 PNG</button>' +
+              '<button class="s" id="btn-share" type="button">复制分享文案</button>' +
+            '</div>' +
+            '<p class="wk-note">纯本地 Canvas 合成 · 零上传 · 断网可用。2× 以双倍像素重绘，可直接做印刷小样。</p>' +
+            '<div class="wk-wall" id="wk-wall"></div>' +
           '</div>' +
         '</div>' +
       '</div>';
+    renderCreateList();
     bindCreate();
-    drawPoster();
+    renderWall();
+    drawPiece(true);
     observeReveals(el);
+  }
+
+  function shareN_item() { try { return ichStats().item; } catch (e) { return 25; } }
+
+  function renderCreateList() {
+    var box = $("#wk-list");
+    if (!box) return;
+    var arr = [];
+    for (var i = 0; i < byId.length; i++) {
+      var it = byId[i];
+      if (createFilter !== "all" && it.category !== createFilter) continue;
+      if (createQuery) {
+        var hay = (it.name + it.category + it.region + (it.place || "")).toLowerCase();
+        if (hay.indexOf(createQuery.toLowerCase()) < 0) continue;
+      }
+      arr.push({ it: it, i: i });
+    }
+    if (!arr.length) {
+      box.innerHTML = '<div class="wk-empty">没有匹配的非遗，换个词试试</div>';
+    } else {
+      box.innerHTML = arr.map(function (o) {
+        return '<button type="button" class="wk-row' + (o.i === createIdx ? " on" : "") + '" data-i="' + o.i + '">' +
+          '<img class="wk-thumb" src="' + o.it.img + '" alt="" loading="lazy">' +
+          '<span><b class="wk-nm">' + esc(o.it.name) + '</b><i class="wk-meta">' + esc(o.it.category) + ' · ' + esc(o.it.region) + '</i></span>' +
+        '</button>';
+      }).join("");
+      $$("button", box).forEach(function (b) {
+        b.addEventListener("click", function () {
+          createIdx = +b.getAttribute("data-i");
+          $$("button", box).forEach(function (x) { x.classList.toggle("on", x === b); });
+          drawPiece(true);
+        });
+      });
+    }
+    var n = $("#wk-n");
+    if (n) n.textContent = arr.length + " 项";
   }
 
   function renderEvolution() {
@@ -2962,198 +3487,163 @@ var G_W = 1440, G_H = 900, G_CX = 720, G_CY = 470;
     toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2200);
   }
   function bindCreate() {
-    var shareBtn = $("#btn-share");
-    if (shareBtn) shareBtn.addEventListener("click", function () {
-      var it = byId[createIdx] || byId[0];
-      var st = CREATE_STYLES.filter(function (s) { return s.id === createStyle; })[0] || CREATE_STYLES[0];
-      var shareN = ichStats();
-      copyText("我在「非遗智汇 · 河南非遗 智能数字展厅」用本地生成工坊合成了一张「" + it.name + "」" + st.label +
-        "文创海报——" + shareN.item + " 项河南招牌非遗、" + shareN.cat + " 大门类、" + shareN.city + " 地市，纯本地 · 零上传 · 双击即开。一起来把非遗讲给你听！" +
-        "（第九届传智杯 AI 创新应用挑战赛 · B 组参赛作品）");
-    });
-    var items = $("#create-items"), styles = $("#create-styles");
-    if (items) $$("button", items).forEach(function (b) {
+    var q = $("#wk-q");
+    if (q) q.addEventListener("input", function () { createQuery = q.value.trim(); renderCreateList(); });
+
+    var tags = $("#wk-tags");
+    if (tags) $$("button", tags).forEach(function (b) {
       b.addEventListener("click", function () {
-        createIdx = +b.getAttribute("data-i");
-        $$("button", items).forEach(function (x) { x.classList.toggle("on", x === b); });
-        drawPoster();
+        createFilter = b.getAttribute("data-c");
+        $$("button", tags).forEach(function (x) { x.classList.toggle("on", x === b); });
+        renderCreateList();
       });
     });
-    if (styles) $$("button", styles).forEach(function (b) {
+
+    var tabs = $("#wk-tabs");
+    if (tabs) $$("button", tabs).forEach(function (b) {
+      b.addEventListener("click", function () {
+        createKind = b.getAttribute("data-k");
+        $$("button", tabs).forEach(function (x) { x.classList.toggle("on", x === b); });
+        drawPiece(true);
+      });
+    });
+
+    var sty = $("#wk-style");
+    if (sty) $$("button", sty).forEach(function (b) {
       b.addEventListener("click", function () {
         createStyle = b.getAttribute("data-s");
-        $$("button", styles).forEach(function (x) { x.classList.toggle("on", x === b); });
-        drawPoster();
+        $$("button", sty).forEach(function (x) { x.classList.toggle("on", x === b); });
+        drawPiece(true);
       });
     });
-    var gen = $("#btn-gen"), shuf = $("#btn-shuffle"), save = $("#btn-save");
-    if (gen) gen.addEventListener("click", function () { drawPoster(); });
-    if (shuf) shuf.addEventListener("click", function () {
-      createSeed = Math.random();
-      var ns = CREATE_STYLES[Math.floor(Math.random() * CREATE_STYLES.length)].id;
-      createStyle = ns;
-      var st = $("#create-styles");
-      if (st) $$("button", st).forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-s") === ns); });
-      drawPoster();
+
+    var sc = $("#wk-scale");
+    if (sc) $$("button", sc).forEach(function (b) {
+      b.addEventListener("click", function () {
+        createScale = +b.getAttribute("data-v");
+        $$("button", sc).forEach(function (x) { x.classList.toggle("on", x === b); });
+        drawPiece(false);
+      });
     });
+
+    var sg = $("#wk-sign");
+    if (sg) sg.addEventListener("click", function () {
+      createSigned = !createSigned;
+      sg.classList.toggle("on", createSigned);
+      sg.setAttribute("aria-pressed", String(createSigned));
+      drawPiece(false);
+    });
+
+    var save = $("#btn-save");
     if (save) save.addEventListener("click", function () {
       var cvs = $("#poster-canvas");
       if (!cvs) return;
+      var k = createKindObj();
       var a = document.createElement("a");
-      a.download = "非遗智汇-" + byId[createIdx].name + "-" + createStyle + ".png";
+      a.download = "非遗智汇-" + byId[createIdx].name + "-" + k.label + "-" + createStyle + ".png";
       a.href = cvs.toDataURL("image/png");
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
+      toast("已生成 " + k.label + " · " + cvs.width + "×" + cvs.height);
+    });
+
+    var share = $("#btn-share");
+    if (share) share.addEventListener("click", function () {
+      var it = byId[createIdx];
+      var st = createStyleObj();
+      var k = createKindObj();
+      var n = ichStats();
+      copyText("我在「非遗智汇 · 河南非遗智能数字展厅」的印坊里，用纯本地算法合成了一件「" + it.name + "」" + st.label +
+        k.label + "——" + n.item + " 项河南招牌非遗、" + n.cat + " 大门类、" + n.city + " 地市，断网也能跑。" +
+        "（第九届传智杯 AI 创新应用挑战赛 · B 组参赛作品）");
     });
   }
 
-  function drawPoster() {
+  function updateFoot() {
+    var f = $("#wk-foot");
+    if (!f) return;
+    var k = createKindObj();
+    var it = byId[createIdx];
+    f.innerHTML = '<span>' + esc(it.name) + ' · ' + k.label + '</span>' +
+      '<span><em>' + (k.w * createScale) + ' × ' + (k.h * createScale) + '</em> · ' + k.ratio +
+      ' · 本地合成</span>';
+  }
+
+  function drawPiece(push) {
     var cvs = $("#poster-canvas");
     if (!cvs) return;
-    var it = byId[createIdx];
+    var k = createKindObj();
     var st = createStyleObj();
-    var W = 900, H = 1200;
+    var it = byId[createIdx];
+    var s = createScale;
+
+    cvs.width = Math.round(k.w * s);
+    cvs.height = Math.round(k.h * s);
+    cvs.style.width = "";
     var ctx = cvs.getContext("2d");
-    var dark = !!st.dark;
-    var ink = dark ? "#EDE3CE" : "#211D18";
-    var sub = dark ? "#C9A95C" : "#A67C2E";
+    cvs.classList.add("busy");
 
-    /* 生成时轻量入场 */
-    cvs.style.transition = "opacity .45s var(--ease, ease)";
-    cvs.style.opacity = ".55";
-    setTimeout(function () { cvs.style.opacity = "1"; }, 30);
+    var fn = { poster: pcPoster, seal: pcSeal, bookmark: pcBookmark, ticket: pcTicket }[createKind];
 
-    /* 背景 */
-    ctx.fillStyle = dark ? "#1B1714" : "#F4EDDF";
-    ctx.fillRect(0, 0, W, H);
-    noiseOverlay(ctx, W, H, 0.05);
-
-    /* 随机晕染（灵感种子驱动） */
-    var ax = 0.12 + (createSeed * 7919) % 0.76, ay = 0.08 + (createSeed * 104729) % 0.84;
-    var g = ctx.createRadialGradient(W * ax, H * ay, 0, W * ax, H * ay, Math.max(W, H) * 0.8);
-    g.addColorStop(0, st.veil);
-    g.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-
-    /* 眉线 + 标题 */
-    ctx.fillStyle = "#B03A2E";
-    ctx.fillRect(76, 62, 36, 3);
-    ctx.fillStyle = ink;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "alphabetic";
-    ctx.font = "900 74px 'Noto Serif SC', 'Songti SC', serif";
-    ctx.fillText(it.name, 76, 152);
-    ctx.fillStyle = sub;
-    ctx.font = "500 19px 'Noto Sans SC', 'PingFang SC', sans-serif";
-    ctx.fillText(String(it.en).toUpperCase(), 76, 190);
-
-    /* 右侧竖排小字 */
-    drawVertical(ctx, "中原遗珍", W - 54, 210, 21, sub);
-
-    /* 图片区（cover 3:4 → 748 × 920） */
-    var img = new Image();
-    img.onload = function () {
-      var iw = img.width || 1536, ih = img.height || 2048;
-      var tw = 748, th = 920;
-      var sc = Math.max(tw / iw, th / ih);
-      var sw = tw / sc, sh = th / sc;
-      var sx = (iw - sw) / 2, sy = (ih - sh) / 2;
-      var dx = 76, dy = 228;
-      if (st.id === "mogu" || st.id === "tapian") {
-        drawGray(ctx, img, sx, sy, sw, sh, dx, dy, tw, th);
-      } else {
-        ctx.drawImage(img, sx, sy, sw, sh, dx, dy, tw, th);
-      }
-      /* 风格叠色 */
-      ctx.fillStyle = st.veil;
-      ctx.fillRect(dx, dy, tw, th);
-      /* 边框 */
-      ctx.strokeStyle = st.frame;
-      ctx.lineWidth = dark ? 1.5 : 1;
-      ctx.strokeRect(dx - 1, dy - 1, tw + 2, th + 2);
-      /* 印章 */
-      drawSeal(ctx, W - 76 - 86, dy + th - 18, 86, dark ? "#C45342" : "#B03A2E", it.name.charAt(0), dark);
-      /* 底部信息 */
-      drawPosterFooter(ctx, it, st, W, H, dark, ink, sub);
+    var paint = function (img) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, cvs.width, cvs.height);
+      ctx.setTransform(s, 0, 0, s, 0, 0);
+      try { fn(ctx, k.w, k.h, it, st, img); } catch (e) { }
+      cvs.classList.remove("busy");
+      updateFoot();
+      if (push) setTimeout(function () { pushWall(); }, 60);
     };
+
+    if (createKind === "seal") { paint(null); return; }
+
+    if (_createImg.url === it.img && _createImg.el && _createImg.el.complete) { paint(_createImg.el); return; }
+    var img = new Image();
+    img.onload = function () { _createImg = { url: it.img, el: img }; paint(img); };
+    img.onerror = function () { paint(null); };
     img.src = it.img;
   }
 
-  function drawPosterFooter(ctx, it, st, W, H, dark, ink, sub) {
-    var y = H - 92;
-    ctx.strokeStyle = dark ? "rgba(237,227,206,.28)" : "rgba(33,29,24,.22)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(76, y - 20);
-    ctx.lineTo(W - 76, y - 20);
-    ctx.stroke();
-    ctx.fillStyle = ink;
-    ctx.textAlign = "left";
-    ctx.font = "600 22px 'Noto Serif SC', serif";
-    ctx.fillText("非遗智汇 · 河南非遗 智能数字展厅", 76, y + 12);
-    ctx.fillStyle = sub;
-    ctx.font = "400 16px 'Noto Sans SC', sans-serif";
-    ctx.fillText(it.category + " · " + it.region + " · " + it.level, 76, y + 42);
-    ctx.textAlign = "right";
-    ctx.fillText("AI 工笔示意 · 非原物", W - 76, y + 12);
-    ctx.fillText("HENAN ICH · 2026", W - 76, y + 42);
-  }
-
-  function drawSeal(ctx, x, y, size, color, text, dark) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(-0.055);
-    ctx.fillStyle = color;
-    ctx.fillRect(0, 0, size, size);
-    ctx.fillStyle = dark ? "#191512" : "#F4EDDF";
-    ctx.font = "900 " + Math.round(size * 0.52) + "px 'Noto Serif SC', serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(text, size / 2, size / 2 + size * 0.04);
-    ctx.restore();
-  }
-
-  function drawVertical(ctx, text, x, y, size, color) {
-    ctx.save();
-    ctx.fillStyle = color;
-    ctx.font = "500 " + size + "px 'Noto Serif SC', serif";
-    ctx.textAlign = "center";
-    for (var i = 0; i < text.length; i++) {
-      ctx.fillText(text.charAt(i), x, y + i * (size + 12));
-    }
-    ctx.restore();
-  }
-
-  function drawGray(ctx, img, sx, sy, sw, sh, dx, dy, dw, dh) {
-    var oc = document.createElement("canvas");
-    oc.width = dw; oc.height = dh;
-    var octx = oc.getContext("2d");
-    octx.drawImage(img, sx, sy, sw, sh, 0, 0, dw, dh);
+  function pushWall() {
+    var cvs = $("#poster-canvas");
+    if (!cvs) return;
     try {
-      var d = octx.getImageData(0, 0, dw, dh);
-      for (var p = 0; p < d.data.length; p += 4) {
-        var v = d.data[p] * 0.299 + d.data[p + 1] * 0.587 + d.data[p + 2] * 0.114;
-        d.data[p] = d.data[p + 1] = d.data[p + 2] = v;
-      }
-      octx.putImageData(d, 0, 0);
-    } catch (e) { /* 跨域不可读时退回直接绘制 */ }
-    ctx.drawImage(oc, dx, dy);
+      var url = cvs.toDataURL("image/jpeg", 0.72);
+      var k = createKindObj();
+      var key = createIdx + "-" + createKind + "-" + createStyle;
+      for (var i = createWall.length - 1; i >= 0; i--) if (createWall[i].key === key) createWall.splice(i, 1);
+      createWall.unshift({
+        key: key, url: url, idx: createIdx, kind: createKind, style: createStyle,
+        name: byId[createIdx].name + " · " + k.label
+      });
+      if (createWall.length > 6) createWall.length = 6;
+      renderWall();
+    } catch (e) { }
   }
 
-  function noiseOverlay(ctx, w, h, alpha) {
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    var n = Math.floor(w * h / 680);
-    for (var i = 0; i < n; i++) {
-      ctx.fillStyle = Math.random() < 0.5 ? "rgba(33,29,24,.55)" : "rgba(255,252,240,.55)";
-      ctx.fillRect(Math.random() * w, Math.random() * h, 1.4, 1.4);
-    }
-    ctx.restore();
+  function renderWall() {
+    var box = $("#wk-wall");
+    if (!box) return;
+    box.innerHTML = createWall.map(function (r, i) {
+      return '<figure data-i="' + i + '" title="' + esc(r.name) + '">' +
+        '<img src="' + r.url + '" alt="' + esc(r.name) + '">' +
+        '<figcaption>' + esc(r.name) + '</figcaption></figure>';
+    }).join("");
+    $$("figure", box).forEach(function (fg) {
+      fg.addEventListener("click", function () {
+        var r = createWall[+fg.getAttribute("data-i")];
+        if (!r) return;
+        createIdx = r.idx; createKind = r.kind; createStyle = r.style;
+        $$("#wk-tabs button").forEach(function (x) { x.classList.toggle("on", x.getAttribute("data-k") === createKind); });
+        $$("#wk-style button").forEach(function (x) { x.classList.toggle("on", x.getAttribute("data-s") === createStyle); });
+        renderCreateList();
+        drawPiece(false);
+      });
+    });
   }
 
-  /* ================= 全局交互 ================= */
+    /* ================= 全局交互 ================= */
   function bindGlobal() {
     var hd = $("#site-header");
     window.addEventListener("scroll", function () {

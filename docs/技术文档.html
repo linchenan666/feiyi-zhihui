@@ -9,19 +9,20 @@
   body {
     font-family: "Source Han Serif SC", "Noto Serif SC", "SimSun", serif;
     font-size: 10.5pt; line-height: 1.75; color: #1a1a1a;
-    max-width: 180mm; margin: 0 auto; padding: 10mm 0;
+    max-width: 180mm; margin: 0 auto; padding: 0;
   }
   h1 { font-size: 22pt; font-weight: 700; text-align: center; margin: 0 0 4mm; letter-spacing: 2px; }
   h2 { font-size: 16pt; font-weight: 700; margin: 10mm 0 4mm; padding-bottom: 2mm; border-bottom: 2px solid #8b0000; color: #8b0000; }
-  h3 { font-size: 12.5pt; font-weight: 700; margin: 6mm 0 2mm; color: #2c2c2c; }
+  h3 { font-size: 12.5pt; font-weight: 700; margin: 5mm 0 2mm; color: #2c2c2c; }
   h4 { font-size: 11pt; font-weight: 700; margin: 4mm 0 1mm; color: #444; }
-  p { margin: 2mm 0; text-align: justify; }
+  p { margin: 1.8mm 0; text-align: justify; }
   ul, ol { margin: 2mm 0 2mm 6mm; padding: 0; }
   li { margin: 1mm 0; }
-  code { font-family: "JetBrains Mono", "Consolas", monospace; font-size: 9pt; background: #f4f1ea; padding: 0.5mm 1.5mm; border-radius: 1mm; }
+  code { font-family: "JetBrains Mono", "Consolas", monospace; font-size: 9pt; line-height: 1.15; background: #f4f1ea; padding: 0.2mm 1.2mm; border-radius: 1mm; }
   pre { background: #f4f1ea; border: 1px solid #d8d0c0; border-radius: 1.5mm; padding: 3mm 4mm; font-family: "JetBrains Mono", "Consolas", monospace; font-size: 8.5pt; line-height: 1.6; overflow-x: auto; white-space: pre-wrap; }
   table { width: 100%; border-collapse: collapse; margin: 3mm 0; font-size: 9.5pt; }
   th, td { border: 1px solid #bbb; padding: 1.5mm 2.5mm; text-align: left; vertical-align: top; }
+  th:first-child, td:first-child { white-space: nowrap; }
   th { background: #8b0000; color: #fff; font-weight: 600; }
   tr:nth-child(even) { background: #faf8f3; }
   .meta { text-align: center; color: #666; font-size: 10pt; margin-bottom: 8mm; }
@@ -29,8 +30,17 @@
   .cover .sub { font-size: 13pt; color: #555; margin-top: 6mm; }
   .cover .info { margin-top: 20mm; font-size: 10pt; color: #666; line-height: 2; }
   .chapter { page-break-before: always; }
-  .note { background: #fdf6ec; border-left: 3px solid #d4a017; padding: 2mm 3mm; margin: 3mm 0; font-size: 9.5pt; }
-  .fact { background: #f0f5f0; border-left: 3px solid #2e7d32; padding: 2mm 3mm; margin: 3mm 0; font-size: 9.5pt; }
+  .chapter.tight h3 { margin-top: 3.6mm; }
+  .chapter.tight h4 { margin-top: 2.4mm; margin-bottom: 0.8mm; }
+  .chapter.tight h2 { margin: 8mm 0 3mm; }
+  .chapter.tight p { margin: 1.4mm 0; }
+  .chapter.tight table { margin: 2mm 0; font-size: 9.1pt; }
+  .chapter.tight th, .chapter.tight td { padding: 1.2mm 2.2mm; }
+  .chapter.tight ul, .chapter.tight ol { margin: 1.6mm 0 1.6mm 6mm; }
+  .chapter.tight li { margin: 0.5mm 0; }
+  .chapter.tight pre { padding: 2.2mm 3.2mm; font-size: 8.2pt; line-height: 1.45; }
+  .note { background: #fdf6ec; border-left: 3px solid #d4a017; padding: 2mm 3mm; margin: 3mm 0; font-size: 9.5pt; page-break-inside: avoid; }
+  .fact { background: #f0f5f0; border-left: 3px solid #2e7d32; padding: 2mm 3mm; margin: 3mm 0; font-size: 9.5pt; page-break-inside: avoid; }
   .small { font-size: 9pt; color: #666; }
 </style>
 </head>
@@ -45,17 +55,17 @@
     第九届传智杯 AI 创新应用挑战赛 · B 组<br>
     选题方向 #5「AI 驱动的高交互教育与可视化」<br>
     作者：李宇航 &nbsp;|&nbsp; 仓库：github.com/linchenan666/feiyi-zhihui<br>
-    数据截至：2026-11-10
+    数据截至：2026-12-21
   </div>
 </div>
 
 <!-- 摘要 -->
 <h2>摘要</h2>
 <p>本文档说明《非遗智汇》在 Vibe Coding 模式下的工程实践：人如何通过 Prompt 约束 AI 产出可维护的代码，架构上如何做到模块化源码与单文件编译双轨、离线优先与双层 AI 并存，以及如何用细粒度 Git 历史、构建脚本与演进记录证明作品不是一次性堆砌。</p>
-<p>截至 2026-11-10，仓库共 <b>114 次细粒度提交</b>，首末提交跨 2026-09-09 至 2026-11-10 约 9 周；收录 <b>25 项河南国家级非遗</b>、<b>56 张入库图片</b>、<b>10 段讲解音频</b>；构建脚本一键产出 <b>30.73 MB</b> 单文件 HTML，断网功能完整。</p>
+<p>截至 2026-12-21，仓库共 <b>116 次细粒度提交</b>，首末提交跨 2026-09-09 至 2026-12-21 约 15 周；收录 <b>25 项河南国家级非遗</b>、<b>56 张入库图片</b>、<b>10 段讲解音频</b>；构建脚本一键产出 <b>32.50 MiB</b> 单文件 HTML，断网功能完整。</p>
 
 <!-- ============ 第一章 ============ -->
-<div class="chapter">
+<div class="chapter tight">
 <h2>第一章　意图控制策略</h2>
 <p class="small">——人如何驾驭 AI 写代码，而不是被 AI 带着跑</p>
 
@@ -100,7 +110,8 @@
   <tr><td>11</td><td>性能优化</td><td>"页面滚轮很卡，加鼠标动态粒子，不要环绕改色"</td></tr>
   <tr><td>12</td><td>合规交付</td><td>"严格按参赛要求，三重思维检查：技术可行性、内容深度、工程合规"</td></tr>
 </table>
-<p>这 12 轮是早期核心功能的迭代记录。全项目从 2026-09-09 至 2026-11-10 共 114 次提交，后续还包括数据扩充（15 项→25 项）、图片版权合规、字体子集化、three.js 本地化、性能修复等多轮打磨。</p>
+<p>这 12 轮是早期核心功能的迭代记录。全项目从 2026-09-09 至 2026-12-21 共 116 次提交，后续还包括数据扩充（15 项→25 项）、图片版权合规、字体子集化、three.js 本地化、性能修复等多轮打磨。</p>
+<p>其中非遗地图在国赛阶段整块重写：弃用手绘 SVG，改为 ECharts 2D / ECharts GL 3D 双模渲染，视觉落到「宣纸 / 墨 / 朱砂 / 金」体系，并补上悬停聚焦交互——详见 2.4 节。</p>
 
 <h3>1.4　引导修复与验证闭环</h3>
 <p>AI 产出后人工审查、指出问题、让 AI 修复、再验证。每轮记录"Prompt → AI 建议 → 引导修复 → 验证"四步，形成可追溯的演进证据链。</p>
@@ -116,18 +127,19 @@
 </div>
 
 <!-- ============ 第二章 ============ -->
-<div class="chapter">
+<div class="chapter tight">
 <h2>第二章　架构设计</h2>
 <p class="small">——双轨产物、离线优先、双层 AI</p>
 
 <h3>2.1　模块化源码 vs 单文件编译双轨</h3>
-<p>开发态是 14 个 JS 文件 + HTML 结构，便于阅读调试；交付态是 <code>bundle_single.py</code> 内联成一个单文件 HTML，双击即运行。源码与产物分离，评委 clone 后跑一条命令得到可演示产物。</p>
+<p>开发态是 18 个 JS 文件 + HTML 结构，便于阅读调试；交付态是 <code>bundle_single.py</code> 内联成一个单文件 HTML，双击即运行。源码与产物分离，评委 clone 后跑一条命令得到可演示产物。</p>
 
 <h4>开发态（模块化源码）</h4>
 <pre>index.html          # 结构 + 设计系统 + 质感动效层
-app.js              # 应用/交互层：10 视图渲染、路由、问答逻辑
+app.js              # 应用/交互层：10 视图渲染、路由、问答逻辑、图谱/地图/海报
 data.js             # 核心数据层：25 项非遗 + 离线知识库 + 图谱连边
-map-data.js         # 河南 SVG 轮廓 + 地市坐标
+map-data.js         # 地图层：地市坐标 + 25 条非遗点位经纬度
+assets/henan-geo.js # 河南 18 地市行政区划边界（GeoJSON 转 JS 变量）
 regions-data.js     # 十八城介绍 + 地标
 treasury-data.js    # 藏库文字层：15 件藏品
 treasury-real.js    # 藏库影像层：实物图 base64
@@ -137,12 +149,12 @@ treasury.js         # 藏库视图层：展柜、讲解播放器
 three-showcase.js   # WebGL 3D：汝瓷碗 + 钧瓷花浇 + 唐三彩三足罐 + 榫卯拆解
 evolution-data.js   # 演进记录：12 轮迭代
 help-data.js        # 图文使用说明
-vendor/             # three.js r186 + OrbitControls + Lenis（本地化）</pre>
+vendor/             # three.js r186 + OrbitControls + Lenis + ECharts 5.6.1 + ECharts GL 2.1.0（本地化）</pre>
 
 <h4>交付态（单文件编译）</h4>
 <p>一条命令产出：</p>
 <pre>py -3 scripts/bundle_single.py
-# 输出：dist/非遗智汇·多彩面板版.html（30.73 MB）</pre>
+# 输出：dist/非遗智汇·多彩面板版.html（32.50 MiB）</pre>
 <p>产物将全部 JS、字体 CSS、图片 base64、音频 base64 内联到一个 HTML 文件中，双击用浏览器打开即可运行，无需任何本地服务器、无网络请求。</p>
 <p>双轨设计的好处：开发时可以按模块阅读、调试、修改；交付时一条命令编译成评委可直接打开的单文件。源码改动后重新运行脚本即可保持产物与源码同步。</p>
 
@@ -173,7 +185,10 @@ vendor/             # three.js r186 + OrbitControls + Lenis（本地化）</pre>
   <tr><td>three.js</td><td>r186</td><td>vendor/three.min.js</td><td>WebGL 3D 展柜（汝瓷碗、钧瓷花浇、唐三彩三足罐、榫卯拆解）</td></tr>
   <tr><td>OrbitControls</td><td>r186 同版</td><td>vendor/OrbitControls.min.js</td><td>轨道旋转/缩放/平移</td></tr>
   <tr><td>Lenis</td><td>1.1.18</td><td>vendor/lenis.min.js</td><td>平滑滚动（可选，失败降级原生滚动）</td></tr>
+  <tr><td>ECharts</td><td>5.6.1</td><td>vendor/echarts.min.js</td><td>非遗地图 2D 渲染：18 地市按数量着色、点位叠加、tooltip 与聚焦交互</td></tr>
+  <tr><td>ECharts GL</td><td>2.1.0</td><td>vendor/echarts-gl.min.js</td><td>非遗地图 3D 棱柱（map3D），柱高对应地市非遗数量，可旋转</td></tr>
 </table>
+<p class="small">版本约束：echarts-gl 2.1.0 仅兼容 ECharts 5.x，故主库锁 5.6.1 而不用 6.x；两者都在 <code>bundle_single.py</code> 的内联清单里，单文件产物内不含任何 CDN 引用。</p>
 
 <h4>图片与音频内联</h4>
 <p>56 张入库图片全部转 base64 data URI 内联到 HTML，10 段讲解 WAV 音频（约 17MB）base64 内联到 treasury-audio.js。运行时零外部请求，断网功能完整。</p>
@@ -186,7 +201,39 @@ vendor/             # three.js r186 + OrbitControls + Lenis（本地化）</pre>
   <li>console 应零报错（Lenis 如不可用会静默降级，不影响功能）。</li>
 </ol>
 
-<h3>2.4　双层 AI：离线知识库 ⇄ 预留大模型接口</h3>
+<h3>2.4　非遗地图：ECharts 2D/3D 双模与聚焦交互</h3>
+<p>省赛版地图是手绘 SVG 轮廓 + 绝对定位标点：轮廓是示意性的，标点用屏幕坐标硬摆，换屏宽就漂，也没法按数据着色。国赛阶段整块重写为 <b>ECharts 2D（SVG 渲染）+ ECharts GL 3D（map3D 棱柱）</b>双模，视觉落到「宣纸 / 墨 / 朱砂 / 金」体系，并补上悬停聚焦。</p>
+
+<h4>数据链路</h4>
+<table>
+  <tr><th>环节</th><th>做法</th><th>为什么这么做</th></tr>
+  <tr><td>行政区划</td><td>阿里云 DataV GeoAtlas 河南省 <code>410000_full.json</code>（18 个地市，全部 MultiPolygon，GCJ-02）转成 <code>var HENAN_GEO = {...}</code> 写入 <code>assets/henan-geo.js</code></td><td>单文件用 <code>file://</code> 打开时 <code>fetch()</code> 会被 CORS 拦死，边界必须以 JS 变量形式随包内联</td></tr>
+  <tr><td>非遗点位</td><td>25 项非遗按真实发生地取经纬度，写入 <code>map-data.js</code> 的 <code>HENAN_ITEM_GEO</code>，键与 <code>FEIYI_DATA</code> 的 id 一一对应</td><td>ECharts 的 geo 坐标系只认 <code>[lng, lat]</code>，原屏幕坐标 <code>{x, y}</code> 无法复用</td></tr>
+  <tr><td>着色依据</td><td><code>cityItems()</code> 按区域聚合出 <code>{地市: [条目]}</code>，条数即色阶档位与 3D 柱高</td><td>沿用既有数据层，地图不改一处业务数据</td></tr>
+  <tr><td>点击跳转</td><td>地市 click → <code>#/region/&lt;城市名&gt;</code></td><td>复用现有 hash 路由与城市详情视图，无新增路由</td></tr>
+</table>
+<p class="small">口径说明：豫剧、河南坠子等全省性曲种落在郑州并标注「郑州·全省流布」，不按发源地拆分，避免同一曲种在多市重复计数。</p>
+
+<h4>2D 视觉系统</h4>
+<ul>
+  <li><b>纸面</b>：径向米黄渐变打底，叠 4 层 <code>feTurbulence</code>（细颗粒 / 中频斑驳 / 纵向纤维 / 帘纹竖条）做 multiply 混合，另加装裱内框与四角墨晕，地图浮在纸上而不是贴在深色底板上。</li>
+  <li><b>色阶</b>：五档 <code>#F5EBD3 → 浅茶 → 驼 → 朱砂 → 深红</code>，只让高密度地市吃色，0 档贴近纸色留呼吸感。ECharts 的 <code>areaColor</code> 线性渐变按全局图表坐标计算而非按每个 region 的 bbox，同档位地市会染上不同深浅，故地市填充一律用纯色，靠 <code>shadowBlur</code> / <code>shadowOffsetY</code> 做纸浮雕。</li>
+  <li><b>描边</b>：按底色明度分两套金线（深底 <code>rgba(232,183,80,.92)</code>、浅底 <code>rgba(206,158,60,.86)</code>），1.1–1.35px，细而不断。</li>
+  <li><b>点位</b>：25 个朱砂实心点 + 金描边；洛阳 / 郑州 / 周口（数量 ≥3）额外垫一层米色底衬，避免深红底吞掉红点。重叠点位按环形散开，悬停时各自放大、其余降透明度。</li>
+  <li><b>排版</b>：Noto Serif SC 子集内嵌，地市名按字插入细空格拉开字距，图例与题款统一低对比纸色。</li>
+</ul>
+
+<h4>3D 棱柱</h4>
+<p>3D 用 <code>series: [{ type: "map3D" }]</code>：逐市抬升必须写在 <code>data[].height</code>（<code>regions[].height</code> 与 <code>regionHeight</code> 在 map3D 下不生效），<code>height = 0.3 + 数量 × 1.6</code>，柱高即非遗数量。颜色与描边沿用 2D 同一套 hex 色阶（ECharts GL 的 shader 不认 <code>rgba()</code> 字符串，传进去会渲成灰白）。相机视角可旋转缩放，3D 下不铺红点，只保留棱柱与 tooltip，避免点位在斜视角互相遮挡。</p>
+<p>集显帧率保护：3D 旋转期间 <code>devicePixelRatio = 1</code>、关闭抗锯齿与后处理、<code>damping = 0</code>、<code>groundPlane.show = false</code>、<code>temporalSuperSampling.enable = false</code>；窄屏把相机距离从 96 拉到 116，保证版图完整进画布。</p>
+
+<h4>聚焦交互</h4>
+<p>悬停地市时，被悬停地市走提亮色 + 描金边 + 金色光晕，其余地市统一压成淡墨轮廓（<code>rgba(228,216,193,.46)</code> + 灰金细边），别市点位 <code>opacity: 0</code> 收起；悬停单个红点时，其余 24 个点隐去，当前点放大 1.7 倍、转亮金 + 米白描边。地市之间快速划过用 40 ms 缓冲合并更新，避免闪烁。实现方式是 <code>setOption({ geo: { regions }, series: [{ id, data }] }, { lazyUpdate: true })</code> 局部更新，不重建图表，也不触发 2D/3D 切换。</p>
+<div class="note">
+  <b>2D ↔ 3D 切换</b>：切换时 <code>dispose</code> 旧实例后按目标模式重建（渲染器分别为 svg / canvas），中间以纸面背景兜底，实测无白屏。同一份 <code>HENAN_GEO</code>、同一份点位、同一套色阶，两种模式只换渲染路径。
+</div>
+
+<h3>2.5　双层 AI：离线知识库 ⇄ 预留大模型接口</h3>
 <p>问·AI 模块采用双层架构：默认离线知识库作答，预留大模型接口填 key 即升级。诚实声明，不把关键词匹配冒充大模型。</p>
 
 <h4>离线层（默认，永不掉线）</h4>
@@ -221,10 +268,10 @@ py -3 scripts/bundle_single.py
 <h4>构建脚本六步流水线</h4>
 <table>
   <tr><th>步骤</th><th>动作</th><th>失败即停条件</th></tr>
-  <tr><td>1/6</td><td>前置文件检查：确认 index.html + 14 个 JS 文件存在</td><td>任一文件缺失，立即退出</td></tr>
+  <tr><td>1/6</td><td>前置文件检查：确认 index.html + 18 个 JS 文件存在</td><td>任一文件缺失，立即退出</td></tr>
   <tr><td>2/6</td><td>key 完整性校验：确认 treasury-real.js 15 件实物图 + treasury-audio.js 10 段音频全部对齐</td><td>缺 key 立即退出</td></tr>
   <tr><td>3/6</td><td>扫描 assets/video/ 登记 HALL_VIDEOS（可选，无视频则跳过）</td><td>视频目录不存在不报错</td></tr>
-  <tr><td>4/6</td><td>内联 14 个本地 JS 文件到 HTML</td><td>任一 JS 标签未匹配，立即退出</td></tr>
+  <tr><td>4/6</td><td>内联 18 个本地 JS 文件到 HTML</td><td>任一 JS 标签未匹配，立即退出</td></tr>
   <tr><td>5a/6</td><td>内联子集化字体 CSS</td><td>字体文件缺失立即退出</td></tr>
   <tr><td>5b/6</td><td>内联 assets/ 图片为 base64 data URI</td><td>引用不存在的图片立即退出；替换后校验无图片相对路径残留</td></tr>
   <tr><td>6/6</td><td>写出产物到 dist/</td><td>—</td></tr>
@@ -235,7 +282,7 @@ py -3 scripts/bundle_single.py
 <p>脚本只用 Python 标准库（io、os、re、sys、base64、urllib），不需要 pip 安装任何依赖。评委环境只需 Python 3.8+。</p>
 
 <h3>3.2　细粒度 Git 历史</h3>
-<p>截至 2026-11-10，仓库共 <b>114 次细粒度提交</b>，首末提交跨 2026-09-09 至 2026-11-10 约 9 周。不是一次性 initial commit 堆完全部功能。</p>
+<p>截至 2026-12-21，仓库共 <b>116 次细粒度提交</b>，首末提交跨 2026-09-09 至 2026-12-21 约 15 周。不是一次性 initial commit 堆完全部功能。</p>
 
 <h4>提交时间分布</h4>
 <table>
@@ -257,6 +304,7 @@ py -3 scripts/bundle_single.py
   <tr><td>2026-10-29</td><td>2</td><td>AI 对话历史导出材料 + 技术文档 PDF 提交</td></tr>
   <tr><td>2026-10-30</td><td>2</td><td>技术文档统计口径更新与 PDF 重渲染 + 作品介绍文档入库</td></tr>
   <tr><td>2026-11-10</td><td>1</td><td>提交前统一：统计数字校准、赛事名统一、单文件重新打包</td></tr>
+  <tr><td>2026-12-21</td><td>2</td><td>国赛改造：非遗地图重写为 ECharts 2D/3D + 聚焦交互；文档统计口径同步重渲染</td></tr>
 </table>
 <p>每次提交对应一次 AI 核心对话或一个功能模块。提交信息用 <code>feat:</code> / <code>fix:</code> / <code>chore:</code> / <code>docs:</code> 前缀分类，评委可逐条 <code>git log --oneline</code> 对照复核。</p>
 
@@ -266,15 +314,15 @@ py -3 scripts/bundle_single.py
 <h4>三层证据</h4>
 <table>
   <tr><th>证据层</th><th>位置</th><th>内容</th></tr>
-  <tr><td>Git 提交历史</td><td><code>git log</code></td><td>114 次提交，每次对应一个功能模块或一次 AI 对话，时间分布跨 9 周</td></tr>
+  <tr><td>Git 提交历史</td><td><code>git log</code></td><td>116 次提交，每次对应一个功能模块或一次 AI 对话，时间分布跨 15 周</td></tr>
   <tr><td>Prompt 链快照</td><td><code>docs/Prompt历史.md</code></td><td>各模块完整 Prompt 原文，评委可查 AI 当时收到了什么指令</td></tr>
   <tr><td>演进记录</td><td><code>evolution-data.js</code></td><td>早期 12 轮迭代的 prompt → AI 建议 → 引导修复 → 验证，四步完整记录</td></tr>
 </table>
 
 <h4>评委可验证的复核路径</h4>
 <ol>
-  <li><code>git log --oneline</code>：查看 114 次提交，确认每次对应一个模块；</li>
-  <li><code>git log --format='%ad %s' --date=short</code>：确认提交时间分布跨 9 周，不是最后一天挤出来的；</li>
+  <li><code>git log --oneline</code>：查看 116 次提交，确认每次对应一个模块；</li>
+  <li><code>git log --format='%ad %s' --date=short</code>：确认提交时间分布跨 15 周，不是最后一天挤出来的；</li>
   <li>打开 <code>docs/Prompt历史.md</code>：对照某轮 Prompt，查看 AI 当时收到了什么约束；</li>
   <li>打开演进馆页面（或 evolution-data.js）：查看每轮 AI 建议、人工修复、验证方式；</li>
   <li>运行 <code>py -3 scripts/bundle_single.py</code>：确认一条命令产出单文件，连续跑两次产物哈希一致。</li>
@@ -293,7 +341,7 @@ py -3 scripts/bundle_single.py
 <p>构建脚本内置失败即停：前置文件缺失、key 数量不对、图片路径未内联，任一条件不满足立即非零退出，不静默吞错。这保证了产物与源码的一致性——如果打包失败，说明源码有缺失，不会产出一个看似完整实则残缺的单文件。</p>
 
 <div class="fact" style="margin-top: 10mm;">
-  <b>工程结论</b>：本项目通过模块化源码与单文件编译双轨解耦开发态与交付态；通过数据/视图分层实现 25 项非遗的零改动扩展；通过字体子集化、第三方库本地化、图片音频 base64 内联实现断网功能完整；通过 114 次细粒度提交、Prompt 快照、演进记录和幂等构建脚本证明作品可复现、非伪造。
+  <b>工程结论</b>：本项目通过模块化源码与单文件编译双轨解耦开发态与交付态；通过数据/视图分层实现 25 项非遗的零改动扩展；通过字体子集化、第三方库本地化、图片音频 base64 内联实现断网功能完整；通过 116 次细粒度提交、Prompt 快照、演进记录和幂等构建脚本证明作品可复现、非伪造。
 </div>
 
 </div>

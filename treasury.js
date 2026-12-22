@@ -108,6 +108,7 @@ function treasuryHTML() {
           '<div class="ts-plinth">' +
             '<div class="ts-no" id="ts-no"></div>' +
             '<div class="ts-name" id="ts-name"></div>' +
+            '<div class="ts-en" id="ts-en"></div>' +
             '<div class="ts-meta" id="ts-meta"></div>' +
           '</div>' +
         '</div>' +
@@ -127,13 +128,15 @@ function treasuryHTML() {
       '<aside class="th-panel">' +
         '<div class="th-arts-head"><b>珍品谱</b><span>十五件 · 逐件导览</span></div>' +
         '<div class="th-art-row" id="th-arts"></div>' +
-        '<div class="th-card" id="th-infocard">' +
-          '<div class="tc-title">展品档案</div>' +
-          '<div class="tc-body" id="tc-body"></div>' +
-        '</div>' +
-        '<div class="th-card">' +
-          '<div class="tc-title">图文考据 · 随讲解同步点亮</div>' +
-          '<div class="th-points" id="th-points"></div>' +
+        '<div class="th-panel-body">' +
+          '<div class="th-card" id="th-infocard">' +
+            '<div class="tc-title">展品档案</div>' +
+            '<div class="tc-body" id="tc-body"></div>' +
+          '</div>' +
+          '<div class="th-card th-pointcard">' +
+            '<div class="tc-title">图文考据 · 随讲解同步点亮</div>' +
+            '<div class="th-points" id="th-points"></div>' +
+          '</div>' +
         '</div>' +
         '<div class="th-grid">' +
           '<button class="th-btn" id="th-real" type="button">实物影像</button>' +
@@ -370,6 +373,8 @@ function loadArtifact(i, autoplay) {
   }
   var nameEl = $q("#ts-name");
   if (nameEl) nameEl.textContent = a.name;
+  var enEl = $q("#ts-en");
+  if (enEl) enEl.textContent = a.en || "";
   var metaEl = $q("#ts-meta");
   if (metaEl) metaEl.innerHTML = a.place + " · " + a.level + "<br>通高约 " + a.heightCm + " cm";
 

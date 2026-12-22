@@ -138,7 +138,7 @@ function treasuryHTML() {
             '<div class="th-points" id="th-points"></div>' +
           '</div>' +
         '</div>' +
-        '<div class="th-grid">' +
+        '<div class="th-grid" id="th-grid">' +
           '<button class="th-btn" id="th-real" type="button">实物影像</button>' +
           '<button class="th-btn" id="th-proc" type="button">工艺流程</button>' +
           '<button class="th-btn" id="th-know" type="button">工艺知识</button>' +
@@ -281,7 +281,30 @@ function bindTreasuryUI() {
       var b = btnMap[t];
       if (b) b.hidden = (t !== showType);
     });
+    layoutBtnGrid();
   };
+
+  /* 按钮组按可见数量重排列宽，避免换行后右侧留缺口 */
+  function layoutBtnGrid() {
+    var g = $q("#th-grid", root) || $q("#th-grid");
+    if (!g) return;
+    var bs = Array.prototype.filter.call(g.children, function (b) {
+      return !b.hidden && b.style.display !== "none";
+    });
+    var n = bs.length;
+    if (!n) return;
+    var span;
+    if (n === 1) span = 6;
+    else if (n === 2) span = 3;
+    else if (n === 3) span = 2;
+    else if (n === 4) span = 3;
+    else span = 2;
+    g.style.gridTemplateColumns = "repeat(6,1fr)";
+    bs.forEach(function (b, i) {
+      b.style.gridColumn = "span " + ((n === 5 && i >= 3) ? 3 : span);
+    });
+  }
+  window.__layoutBtnGrid = layoutBtnGrid;
 
   /* 离开珍品馆时暂停讲解（全局只绑一次） */
   if (!TH.inited) {

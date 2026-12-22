@@ -106,6 +106,7 @@ function treasuryHTML() {
           '<div class="ts-halo"></div>' +
           '<div class="ts-case"><img id="ts-img" alt="当前讲解的实物影像"><span class="ts-ai-tag" id="ts-ai-tag" style="display:none">AI 示意</span></div>' +
           '<div class="ts-plinth">' +
+            '<div class="ts-no" id="ts-no"></div>' +
             '<div class="ts-name" id="ts-name"></div>' +
             '<div class="ts-meta" id="ts-meta"></div>' +
           '</div>' +
@@ -124,6 +125,7 @@ function treasuryHTML() {
         '<audio id="th-audio" preload="metadata"></audio>' +
       '</div>' +
       '<aside class="th-panel">' +
+        '<div class="th-arts-head"><b>珍品谱</b><span>十五件 · 逐件导览</span></div>' +
         '<div class="th-art-row" id="th-arts"></div>' +
         '<div class="th-card" id="th-infocard">' +
           '<div class="tc-title">展品档案</div>' +
@@ -361,10 +363,15 @@ function loadArtifact(i, autoplay) {
     var isIllus = !!(real && real.note && real.note.indexOf("示意") !== -1);
     illusTag.style.display = isIllus ? "" : "none";
   }
+  var noEl = $q("#ts-no");
+  if (noEl) {
+    var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+    noEl.textContent = "第 " + pad(i + 1) + " / " + TREASURY_ARTIFACTS.length + " 讲";
+  }
   var nameEl = $q("#ts-name");
   if (nameEl) nameEl.textContent = a.name;
   var metaEl = $q("#ts-meta");
-  if (metaEl) metaEl.textContent = a.place + " · " + a.level + " · 通高约 " + a.heightCm + " cm";
+  if (metaEl) metaEl.innerHTML = a.place + " · " + a.level + "<br>通高约 " + a.heightCm + " cm";
 
   /* 展品档案卡 */
   var info = $q("#tc-body");

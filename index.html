@@ -2964,6 +2964,343 @@ body:has(.immerse-bg) footer .foot-meta b,body:has(.item-bg) footer .foot-meta b
       .map-mode-switch{transform:scale(.86);transform-origin:top right}
 }
 
+
+
+/* ===== 问·AI · 墨夜灯下（2026-12 配色与层次重做） =====
+   底色由 .ask-bg 承担；本段只管组件配色：暖金 / 朱砂 / 米白，墨绿玻璃层 */
+.view[data-view="ask"]{
+  --q-paper:#F3ECDC;
+  --q-gold:#E7C98C;
+  --q-gold-2:#F2DCAE;
+  --q-cinn:#C34A32;
+  --q-line:rgba(231,201,140,.16);
+  --q-line-2:rgba(231,201,140,.34);
+}
+
+/* 右上竖排题识 */
+.view[data-view="ask"] .ask-view{position:relative}
+/* 窄屏补充左右留白：.ask-view 横向 padding 为 0，靠 max-width 居中；收起宽度后必须补回 */
+@media(max-width:1392px){
+  .view[data-view="ask"] .ask-view{padding-left:clamp(20px,4.6vw,56px);padding-right:clamp(20px,4.6vw,56px)}
+}
+.view[data-view="ask"] .ask-view::after{
+  content:"不知为不知";
+  position:absolute;right:4px;top:112px;
+  writing-mode:vertical-rl;font-family:var(--serif);font-weight:400;
+  font-size:14px;line-height:1.9;letter-spacing:.42em;
+  color:rgba(231,201,140,.40);
+  padding-left:15px;border-left:1px solid rgba(231,201,140,.14);
+  pointer-events:none;user-select:none;
+}
+@media(max-width:1100px){.view[data-view="ask"] .ask-view::after{display:none}}
+/* 移动端：.section-wrap 的 padding 简写会抹掉本页上下留白，标题被导航压住，这里补回 */
+@media(max-width:900px){
+  .view[data-view="ask"] .ask-view{padding-top:calc(var(--nav-h,64px) + 34px);padding-bottom:58px}
+}
+
+/* 标题下鎏金分界 */
+.view[data-view="ask"] .section-head{position:relative;padding-bottom:clamp(20px,3vh,30px);
+  margin-bottom:clamp(26px,3.4vh,38px)}
+.view[data-view="ask"] .section-head::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;
+  background:linear-gradient(90deg,rgba(231,201,140,.5),rgba(231,201,140,.12) 46%,rgba(231,201,140,0))}
+.view[data-view="ask"] .section-head::before{content:"";position:absolute;left:0;bottom:-2px;width:56px;height:3px;
+  background:linear-gradient(90deg,#C34A32,rgba(195,74,50,0))}
+
+/* 指标格编号 */
+.ask-metric{position:relative}
+.ask-metric::before{position:absolute;right:14px;top:12px;font-size:9px;letter-spacing:.18em;
+  color:rgba(231,201,140,.34);font-variant-numeric:tabular-nums}
+.ask-metric:nth-child(1)::before{content:"01"}
+.ask-metric:nth-child(2)::before{content:"02"}
+.ask-metric:nth-child(3)::before{content:"03"}
+.ask-metric:nth-child(4)::before{content:"04"}
+
+/* 指标条 */
+.ask-metrics{background:rgba(231,201,140,.22);border:1px solid rgba(231,201,140,.24);gap:1px;
+  box-shadow:0 30px 70px -50px #000,inset 0 1px 0 rgba(255,240,214,.06)}
+.ask-metric{background:linear-gradient(180deg,rgba(16,20,19,.92),rgba(9,11,10,.94));
+  padding:16px 21px 18px;transition:background .35s}
+.ask-metric:hover{background:linear-gradient(180deg,rgba(28,33,30,.95),rgba(13,16,15,.96))}
+.ask-metric::after{background:linear-gradient(90deg,rgba(231,201,140,.6),transparent 68%)}
+.ask-metric b{color:#F7E5BE;font-size:29px;text-shadow:0 0 34px rgba(231,201,140,.28)}
+/* 对话区固定高度、内部滚动：长对话不出框，滚动条常驻可抓 */
+.ask-panel{height:min(650px,76vh);max-height:none}
+.ask-body{scrollbar-width:thin;scrollbar-color:rgba(231,201,140,.34) transparent;scrollbar-gutter:stable}
+.ask-body::-webkit-scrollbar{width:7px}
+.ask-body::-webkit-scrollbar-track{background:rgba(231,201,140,.04)}
+.ask-body::-webkit-scrollbar-thumb{background:rgba(231,201,140,.34);border-radius:99px;border:2px solid transparent;background-clip:padding-box}
+.ask-body::-webkit-scrollbar-thumb:hover{background:rgba(231,201,140,.55);background-clip:padding-box}
+.ask-metric b em{color:rgba(231,201,140,.58)}
+.ask-metric span{color:rgba(243,236,220,.45)}
+
+/* 对话面板 */
+.ask-panel{border:1px solid rgba(231,201,140,.24);
+  background:linear-gradient(180deg,rgba(30,40,36,.92),rgba(11,17,15,.96));
+  box-shadow:0 50px 110px -70px #000,inset 0 1px 0 rgba(255,240,214,.07)}
+.ask-panel::before{background:linear-gradient(90deg,transparent,rgba(231,201,140,.9) 26%,rgba(195,74,50,.85) 74%,transparent)}
+.ask-head{border-bottom:1px solid rgba(231,201,140,.14);
+  background:linear-gradient(180deg,rgba(255,245,225,.06),transparent)}
+.ask-head .seal-sm{background:linear-gradient(150deg,#CD5238,#9A3223);
+  box-shadow:0 6px 18px -8px rgba(195,74,50,.9),inset 0 1px 0 rgba(255,255,255,.18)}
+.ask-head b{color:#F7F0E0}
+.ask-head small{color:rgba(231,201,140,.62)}
+.ask-head .status{color:rgba(243,236,220,.72);border-color:var(--q-line);background:rgba(0,0,0,.34)}
+.ask-head .status.on{color:#BFE3C6;border-color:rgba(127,192,138,.4);background:rgba(38,74,50,.34)}
+.ask-head .status.err{color:#F0B7A8;border-color:rgba(200,86,60,.4);background:rgba(104,36,26,.36)}
+.ask-clear,.ask-gear{border-color:var(--q-line);color:rgba(243,236,220,.68)}
+.ask-clear:hover,.ask-gear:hover{color:var(--q-gold-2);border-color:var(--q-line-2);background:rgba(231,201,140,.09)}
+.ask-body::-webkit-scrollbar-thumb{background:rgba(231,201,140,.3)}
+
+/* 空态：文案 + 远山 */
+.ask-empty{padding:20px 2px 6px}
+.ask-empty h5{color:#F7F0E0;font-size:19px}
+.ask-empty p{color:rgba(243,236,220,.62)}
+.ask-starters button{border:1px solid var(--q-line);background:rgba(255,248,236,.022);
+  position:relative;transition:all .3s cubic-bezier(.22,1,.36,1)}
+.ask-starters button::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:2px;
+  background:linear-gradient(180deg,var(--q-gold),rgba(231,201,140,0));opacity:0;transition:opacity .3s}
+.ask-starters button b{color:rgba(243,236,220,.93)}
+.ask-starters button i{color:rgba(231,201,140,.56)}
+.ask-starters button:hover{border-color:var(--q-line-2);background:rgba(231,201,140,.06);
+  transform:translateY(-2px);box-shadow:0 20px 36px -30px #000}
+.ask-starters button:hover::before{opacity:1}
+.ask-starters button:hover b{color:var(--q-gold-2)}
+
+/* 消息 */
+.msg .bubble{background:rgba(255,248,236,.05);border:1px solid rgba(231,201,140,.15);color:#F3ECDC}
+.msg.ai .bubble{border-left:2px solid rgba(195,74,50,.65);
+  background:linear-gradient(180deg,rgba(255,248,236,.055),rgba(255,248,236,.024))}
+.msg.user .bubble{background:linear-gradient(140deg,#BE4C34,#95311D);border-color:rgba(231,201,140,.2);
+  color:#FDF7E9;box-shadow:0 16px 32px -24px rgba(195,74,50,1)}
+.msg.user .who{background:rgba(231,201,140,.18);color:#F7F0E0}
+.msg.ai .who{background:linear-gradient(150deg,#CD5238,#9A3223)}
+
+/* 结构化答案 */
+.ans-tag{color:var(--q-gold);border-color:rgba(231,201,140,.34);background:rgba(231,201,140,.06)}
+.ans-foot{border-top:1px dashed rgba(231,201,140,.22)}
+.ans-rel-l{color:rgba(243,236,220,.42)}
+.ans-rel button{color:rgba(243,236,220,.88);border-color:var(--q-line)}
+.ans-rel button:hover{background:var(--q-gold);border-color:var(--q-gold);color:#141009}
+.ans-go,.ask-ai-open{color:var(--q-gold);border-bottom-color:rgba(231,201,140,.34)}
+.ans-go:hover,.ask-ai-open:hover{border-bottom-color:var(--q-gold)}
+.ans .src,.msg .bubble .src{color:rgba(243,236,220,.34)}
+
+/* 输入条 */
+.ask-input .box{border:1px solid rgba(231,201,140,.24);background:rgba(0,0,0,.36);
+  transition:border-color .3s,background .3s,box-shadow .3s}
+.ask-input .box:focus-within{border-color:rgba(231,201,140,.55);background:rgba(0,0,0,.46);
+  box-shadow:0 0 0 3px rgba(231,201,140,.07)}
+.ask-input input{color:#F7F0E0}
+.ask-input input::placeholder{color:rgba(243,236,220,.36)}
+.ask-input .send{background:linear-gradient(150deg,#CD5238,#9A3223);
+  box-shadow:0 14px 28px -18px rgba(195,74,50,1),inset 0 1px 0 rgba(255,255,255,.18)}
+.ask-input .send:hover{background:linear-gradient(150deg,#DA5E42,#A83823)}
+.ask-hint{color:rgba(243,236,220,.3)}
+.ask-hint kbd{border-color:var(--q-line);color:rgba(243,236,220,.46)}
+
+/* 右栏 */
+.ask-card{border:1px solid rgba(231,201,140,.22);
+  background:linear-gradient(180deg,rgba(24,29,26,.80),rgba(9,11,10,.88));
+  box-shadow:0 34px 80px -64px #000}
+.ask-card h4{color:var(--q-gold)}
+.ask-card h4 em{color:rgba(243,236,220,.5)}
+.ask-cat{border-top:1px solid rgba(231,201,140,.13)}
+.ask-cat summary{color:rgba(243,236,220,.88)}
+.ask-cat summary:hover{color:var(--q-gold-2)}
+.ask-cat .arw{color:rgba(231,201,140,.56)}
+.ask-cat .n{color:rgba(231,201,140,.46)}
+.ask-cat li{color:rgba(243,236,220,.6)}
+.ask-cat li::before{background:rgba(231,201,140,.46)}
+.ask-cat li:hover{color:var(--q-gold-2)}
+.ask-card p{color:rgba(243,236,220,.58)}
+.ask-card p b{color:rgba(243,236,220,.9)}
+.ask-card code{color:var(--q-gold);background:rgba(231,201,140,.1)}
+
+/* 接入设置 */
+.ask-ai{background:rgba(4,5,4,.86)}
+.ask-ai-in{border:1px solid rgba(231,201,140,.38);
+  background:linear-gradient(180deg,rgba(26,30,27,.99),rgba(9,10,9,.99));
+  box-shadow:0 60px 120px -70px #000}
+.ask-ai-in h5{color:#F7F0E0}
+.ask-ai-in h5 em{color:rgba(243,236,220,.44)}
+.ask-ai-in label span{color:rgba(231,201,140,.64)}
+.ask-ai-in input,.ask-ai-in select{background:rgba(0,0,0,.38);border-color:var(--q-line);color:#F7F0E0}
+.ask-ai-in input:focus,.ask-ai-in select:focus{border-color:rgba(231,201,140,.58)}
+.ask-ai-in select option{background:#171310;color:#F7F0E0}
+.ask-ai-note{color:rgba(243,236,220,.46)}
+.ask-ai-act button{border-color:var(--q-line);color:rgba(243,236,220,.86)}
+.ask-ai-act button.primary{background:linear-gradient(150deg,#CD5238,#9A3223);border-color:transparent;color:#FDF7E9}
+.ask-ai-act button.primary:hover{background:linear-gradient(150deg,#DA5E42,#A83823)}
+.ask-ai-act button.ghost:hover{border-color:var(--q-line-2);color:var(--q-gold-2)}
+.ask-ai-msg{color:rgba(243,236,220,.52)}
+
+/* ---- 问·AI · 汝窑天青（背景重做：天青底 + 石青/石绿/朱砂晕 + 书口边栏 + 界格） ---- */
+.ask-bg{--ask-band:rgba(168,65,43,.02);--ask-band-line:rgba(168,65,43,.17)}
+@media(max-width:1100px){.ask-bg{--ask-band:transparent;--ask-band-line:transparent}}
+.ask-bg::before{content:"";position:absolute;inset:0;
+  background:
+    radial-gradient(62% 54% at 98% -16%, rgba(31,88,101,.34), transparent 66%),
+    radial-gradient(36% 32% at 58% -8%, rgba(70,116,104,.16), transparent 64%),
+    radial-gradient(46% 42% at 4% 36%, rgba(96,140,120,.14), transparent 66%),
+    radial-gradient(48% 42% at 0% 108%, rgba(150,116,84,.20), transparent 66%),
+    radial-gradient(46% 38% at 84% 116%, rgba(176,72,50,.23), transparent 68%),
+    radial-gradient(30% 22% at 96% 4%, rgba(186,96,64,.18), transparent 70%),
+    radial-gradient(46% 34% at 34% 18%, rgba(255,251,238,.55), transparent 72%),
+    linear-gradient(180deg, rgba(120,150,138,.18) 0%, rgba(150,176,164,.06) 10%, transparent 24%),
+    radial-gradient(72% 46% at 12% 2%, rgba(255,253,244,.88), transparent 62%),
+    linear-gradient(172deg,#FAFCF6 0%,#EAF2E6 52%,#D9E7DD 100%);
+}
+.ask-bg::after{content:"";position:absolute;inset:0;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='1000' viewBox='0 0 1600 1000'%3E%3Cg fill='none' stroke='%2323443E' stroke-opacity='.085' stroke-width='.95' stroke-linecap='round'%3E%3Cpath d='M1328 365.1Q1353.6 309.8 1380.2 254.9M1287.9 383.4Q1308.2 374.9 1328 365.1M1252.7 353.9Q1270.1 368.8 1287.9 383.4M1252.7 353.9Q1254.8 305.8 1259.6 257.8M1259.6 257.8Q1300.9 243.4 1341.5 227.3M1341.5 227.3Q1361.6 240.1 1380.2 254.9M326.1 870.6Q384.1 847.7 441.7 823.9M326.1 870.6Q333.2 812.3 336 753.6M336 753.6Q389.3 788 441.7 823.9M147.4 513Q170 536.1 193.6 558.1M147.4 513Q170.2 462.3 194.3 412.2M194.3 412.2Q238.9 431.2 284 449.1M281.1 471.2Q281.2 460 284 449.1M240.7 536.7Q260.9 504 281.1 471.2M231.5 546.2Q237 542.3 240.7 536.7M193.6 558.1Q212.2 550.9 231.5 546.2M1600 201Q1600.6 395.8 1600 590.5M891.5 644.5Q1245.7 616.3 1600 590.5M861.5 631.8Q877.1 636.8 891.5 644.5M846.3 550.7Q853.2 591.4 861.5 631.8M846.3 550.7Q863.8 523.1 878.7 494.1M878.7 494.1Q1239.4 347.7 1600 201M160.7 608Q183.8 662.7 206.5 717.5M160.7 608Q176.4 582.6 193.6 558.1M231.5 546.2Q277 625.7 320.5 706.3M224.8 729.1Q273.1 719.6 320.5 706.3M206.5 717.5Q215.7 723.2 224.8 729.1M697.6 884.7Q726.5 851.2 754.2 816.6M754.2 816.6Q758.4 814.1 763.2 813.5M763.2 813.5Q816.8 848.9 868.7 886.7M790.8 994.7Q828 939.4 868.7 886.7M697.6 884.7Q744.9 939.1 790.8 994.7M51.5 1000Q81.4 999.6 111.3 1000M22.2 858.2Q36.8 929.1 51.5 1000M22.2 858.2Q73.8 892.5 126 925.9M111.3 1000Q119.5 963.1 126 925.9M319.6 886.5Q324.4 879.2 326.1 870.6M207.8 877Q263.6 883.1 319.6 886.5M199.6 828.8Q202.9 853 207.8 877M199.6 828.8Q213.5 779.3 224.8 729.1M320.5 706.3Q321.4 706.6 322.3 706.5M322.3 706.5Q329.3 730 336 753.6M763.2 813.5Q812.8 788.2 860.7 759.7M860.7 759.7Q884.6 774.6 910.1 786.4M910.1 786.4Q912 812.8 912.9 839.2M868.7 886.7Q892 864.1 912.9 839.2M318.8 202.3Q378.8 254.6 438.4 307.3M354.8 401.7Q397.4 355.2 438.4 307.3M312.7 420.6Q332.9 409.2 354.8 401.7M206.3 251.5Q259.1 336.3 312.7 420.6M206.3 251.5Q229.5 231.3 250 208.4M250 208.4Q264.5 203.9 279.2 200M279.2 200Q298.9 202.8 318.8 202.3M140.4 811.9Q169.8 821.1 199.6 828.8M121.5 728.4Q133 769.7 140.4 811.9M121.5 728.4Q163.8 721.1 206.5 717.5M844.8 154.9Q902.6 174.1 960 194.8M931.6 239Q947.5 218 960 194.8M802.5 195.3Q866.8 217.8 931.6 239M802.5 195.3Q806 174 808.7 152.5M808.7 152.5Q826.6 155.3 844.8 154.9M256.9 0Q327.1 -0.7 397.4 0M391.9 86.3Q393.1 43.1 397.4 0M318.8 202.3Q355.1 144.2 391.9 86.3M256.9 0Q266.3 100.2 279.2 200M240.7 536.7Q334.1 586.9 426.1 639.7M281.1 471.2Q367.1 549.2 453 627.2M426.1 639.7Q439.2 632.6 453 627.2M737.4 669.7Q739.7 684.9 740.8 700.2M717.2 738.8Q727.5 718.6 740.8 700.2M0 851.3Q358.9 796.8 717.2 738.8M0 442.9Q1.1 647.1 0 851.3M0 442.9Q368.3 557.5 737.4 669.7M0 842.9Q11.9 849.4 22.2 858.2M0 800.1Q0.3 821.5 0 842.9M0 800.1Q70.4 803.9 140.4 811.9M193.5 895.2Q201 886.3 207.8 877M126 925.9Q159.8 910.6 193.5 895.2M1600 599.8Q1600.3 786.2 1600 972.6M1541.1 885Q1571.6 928.1 1600 972.6M1518.4 693.2Q1529.1 789.2 1541.1 885M1518.4 693.2Q1526.3 669.1 1537.9 646.6M1537.9 646.6Q1570.1 624.7 1600 599.8M1177 756.8Q1216.8 819.5 1256.5 882.3M1250.5 890.5Q1253.9 886.7 1256.5 882.3M1094.1 911.2Q1172.3 900.5 1250.5 890.5M1094.1 911.2Q1095.5 889 1101.1 867.4M1101.1 867.4Q1137.3 810.9 1177 756.8M126.9 503.8Q136.7 509.3 147.4 513M99.4 337.4Q113.2 420.6 126.9 503.8M99.4 337.4Q147.5 374 194.3 412.2M0 729.2Q-0.2 764.7 0 800.1M0 729.2Q60.8 730.4 121.5 728.4M858.9 40.9Q875.1 63 891.3 85M844.8 154.9Q868.1 120 891.3 85M782.5 117.8Q795.3 135.4 808.7 152.5M782.5 117.8Q821.9 80.5 858.9 40.9M717.2 738.8Q729.1 749.2 737.9 762.4M737.9 762.4Q738.6 765.3 740.6 767.6M740.6 767.6Q747.1 792.2 754.2 816.6M394.1 789.5Q545.6 838 697.6 884.7M394.1 789.5Q555.4 762.7 717.2 738.8M891.3 85Q945.2 120.9 1000.6 154.4M1000.6 154.4Q1000.1 161.2 1002.2 167.7M960 194.8Q980.6 180.4 1002.2 167.7M1432 0Q1440.3 2 1448.7 0M1448.7 0Q1487.9 28 1524.6 59.2M1524.4 61.1Q1524.7 60.2 1524.6 59.2M1496.8 87.7Q1509.3 73.1 1524.4 61.1M1429.5 64.1Q1463.6 74.6 1496.8 87.7M1428.3 55.8Q1428.3 60 1429.5 64.1M1428.3 55.8Q1431.1 28 1432 0M1294.2 1000Q1438.5 999.9 1582.8 1000M1294.2 1000Q1293.2 996.3 1294.4 992.6M1294.4 992.6Q1316.6 968.7 1338.5 944.5M1338.5 944.5Q1392.6 944.9 1446.6 945.7M1446.6 945.7Q1514.9 972.4 1582.8 1000M1213 971.9Q1232.2 939.8 1252.1 908.1M1061.8 988.9Q1137.4 980.2 1213 971.9M1061.8 988.9Q1061.6 973 1062.5 957.2M1062.5 957.2Q1076.9 933.3 1094.1 911.2M1250.5 890.5Q1251.3 899.3 1252.1 908.1M887.4 323.7Q908.7 280.9 931.6 239M872.7 320.2Q879.8 323.2 887.4 323.7M796.4 216.2Q832.9 269.4 872.7 320.2M796.4 216.2Q800.5 206.1 802.5 195.3M737.9 762.4Q759.8 743.2 782.6 725.1M740.8 700.2Q761.8 712.6 782.6 725.1M1100.8 451.1Q1139.4 402.2 1176.3 352.1M1176.3 352.1Q1214.5 351.8 1252.7 353.9M1256.5 451.9Q1273.4 418.2 1287.9 383.4M1169.1 464.6Q1212.5 456.3 1256.5 451.9M1100.8 451.1Q1134.6 459.9 1169.1 464.6M1448.7 0Q1508.3 0.3 1567.9 0M1524.6 59.2Q1547.2 30.3 1567.9 0M624.4 0Q745.3 0.4 866.2 0M858.9 40.9Q864.1 20.7 866.2 0M636.9 75.9Q709.8 96.5 782.5 117.8M624.4 0Q632.4 37.7 636.9 75.9M576.7 928.5Q586.2 964 593.1 1000M479.2 1000Q536.1 1001.1 593.1 1000M479.2 1000Q529.2 966 576.7 928.5M111.3 1000Q176.1 998.8 240.8 1000M193.5 895.2Q217.2 947.6 240.8 1000M1378.5 759.7Q1449 727.6 1518.4 693.2M1354.8 752.3Q1366.9 755.2 1378.5 759.7M1301.1 665.6Q1328.9 708.3 1354.8 752.3M1301.1 665.6Q1302.9 664.5 1302.7 662.4M1302.7 662.4Q1316 643.7 1331.9 627.1M1331.9 627.1Q1435 636.1 1537.9 646.6M0 539Q63.6 521.8 126.9 503.8M0 300.1Q0 419.6 0 539M0 300.1Q39.7 308.3 80 312.6M80 312.6Q89.8 325 99.4 337.4M1028 0Q1029 -0.4 1029.9 0M1029.9 0Q1091.6 60.8 1151.4 123.6M1150 126Q1151.9 125.5 1151.4 123.6M1025.3 180.7Q1086.9 151.5 1150 126M1002.2 167.7Q1014.8 172.3 1025.3 180.7M1000.6 154.4Q1013.7 77.1 1028 0M397.4 0Q510.9 1.3 624.4 0M588.6 210.6Q611.7 142.9 636.9 75.9M391.9 86.3Q490.3 148.3 588.6 210.6M1297.7 865.7Q1319.7 904.3 1338.5 944.5M1297.7 865.7Q1308.7 854.9 1320.9 845.6M1320.9 845.6Q1382.5 897.2 1446.6 945.7M1378.5 759.7Q1458.8 823.6 1541.1 885M866.2 0Q947.1 -1.8 1028 0M740.6 767.6Q777.1 752.7 811.9 734.1M811.9 734.1Q827.3 736.5 842.6 739.2M842.6 739.2Q851.7 746.6 858.4 756.1M858.4 756.1Q860 757.6 860.7 759.7M1134.6 0Q1186.8 2 1239 0M1225.5 46.2Q1230.9 22.7 1239 0M1202.9 87.7Q1215.2 67.5 1225.5 46.2M1186.9 86.2Q1194.7 88.9 1202.9 87.7M1134.6 0Q1159.2 44 1186.9 86.2M0 60.9Q-1.1 155.2 0 249.4M0 60.9Q26.4 60.1 52.4 55.5M52.4 55.5Q72.9 77.1 90.8 100.9M0 249.4Q46.1 175.6 90.8 100.9M1496.8 87.7Q1546.6 183.4 1600 277.2M1600 277.2Q1599.9 289.5 1600 301.8M1494.9 266.4Q1548.1 282.1 1600 301.8M1427.8 69.7Q1462.2 167.8 1494.9 266.4M1427.8 69.7Q1428.4 66.8 1429.5 64.1M525.9 525.2Q615.9 470 706.2 415.4M706.2 415.4Q713.2 435 722.1 453.8M682 543.3Q700.7 498 722.1 453.8M574 619.4Q626.7 579.6 682 543.3M514.2 639.2Q544.3 630 574 619.4M513.2 629.3Q511.6 634.5 514.2 639.2M513.2 629.3Q519.5 577.2 525.9 525.2M1427.8 69.7Q1513.1 322.2 1600 574.2M1600 574.2Q1599.1 787.1 1600 1000M1585.8 1000Q1592.9 1000.8 1600 1000M1336.4 211.2Q1459.9 606 1585.8 1000M1336.4 211.2Q1357.5 160.1 1382.3 110.8M1382.3 110.8Q1405.6 90.9 1427.8 69.7M484.2 831.6Q660.8 707.9 837.8 584.7M441.7 823.9Q463 827.3 484.2 831.6M322.3 706.5Q374.9 674.2 426.1 639.7M453 627.2Q659.9 591 867.4 558.1M837.8 584.7Q853.8 572.8 867.4 558.1M148.7 87.6Q198.3 148.9 250 208.4M80 312.6Q143.8 283.4 206.3 251.5M0 249.4Q-1.8 274.8 0 300.1M90.8 100.9Q101.6 96.1 113.1 93.6M113.1 93.6Q131 91 148.7 87.6M0 1000Q25.8 1001.8 51.5 1000M0 842.9Q-0.2 921.5 0 1000M354.8 401.7Q429.6 510.5 505.7 618.4M453 627.2Q479.1 621.1 505.7 618.4M284 449.1Q298.9 435.4 312.7 420.6M626.1 863.4Q628.7 931.7 627.2 1000M593.1 1000Q610.2 1000.1 627.2 1000M576.7 928.5Q599.7 894.7 626.1 863.4M1010.2 466.8Q1122.8 570.8 1234.2 676.1M1234.2 676.1Q1237.5 677.7 1238 681.4M1184.5 711.6Q1210.8 695.6 1238 681.4M1026.4 664.2Q1105.9 686.3 1184.5 711.6M1017.1 634.9Q1021 649.8 1026.4 664.2M1010.2 466.8Q1013.5 550.9 1017.1 634.9M686.9 353.4Q780 338 872.7 320.2M617.3 292.5Q651.2 324 686.9 353.4M617.3 292.5Q707.2 255.2 796.4 216.2M1304.6 62.4Q1310.4 64.5 1316.5 65.7M1316.5 65.7Q1349.3 88.3 1382.3 110.8M1271.6 130.5Q1303.1 171.6 1336.4 211.2M1269.2 122.8Q1270.7 126.6 1271.6 130.5M1269.2 122.8Q1286.4 92.3 1304.6 62.4M1033.6 584.5Q1051.2 410.9 1069.7 237.3M887.4 323.7Q962.3 453.1 1033.6 584.5M1025.3 180.7Q1048.5 208.2 1069.7 237.3M525.9 525.2Q530.6 414.9 534.2 304.5M514.5 619.1Q519.7 572.1 525.9 525.2M505.7 618.4Q510.1 618.4 514.5 619.1M438.4 307.3Q486.2 304.1 534.2 304.5M99.1 0Q151.5 -1.5 203.9 0M148.7 87.6Q177.7 44.7 203.9 0M99.1 0Q104.8 47 113.1 93.6M203.9 0Q230.4 -0.6 256.9 0M1336.2 613.3Q1430.1 552.7 1522 489.1M1326.6 506.8Q1331.1 560.1 1336.2 613.3M1326.6 506.8Q1359 476.9 1389.8 445.4M1389.8 445.4Q1437 438.3 1484.6 434.2M1484.6 434.2Q1501.6 462.8 1522 489.1M1177 756.8Q1180.5 734.2 1184.5 711.6M999.9 723.2Q1051.8 794.4 1101.1 867.4M996.9 718.6Q1000 719.9 999.9 723.2M996.9 718.6Q1010 690.5 1026.4 664.2M240.8 1000Q316.2 997.8 391.6 1000M319.6 886.5Q354.6 943.9 391.6 1000M686.9 353.4Q695.3 384.8 706.2 415.4M525.9 525.2Q530 388.5 536.2 251.9M536.2 251.9Q577.2 271.4 617.3 292.5M782.6 725.1Q796.7 731.3 811.9 734.1M737.4 669.7Q755.4 655 774.8 642.2M774.8 642.2Q797.3 658.1 821.6 670.9M821.6 670.9Q830.7 705.5 842.6 739.2M1259.6 257.8Q1303.4 241.1 1347.5 225.1M1188.7 258.8Q1224.1 258.1 1259.6 257.8M1175.3 247.4Q1182.3 252.8 1188.7 258.8M1175.3 247.4Q1179.8 219.1 1185.6 191.1M1185.6 191.1Q1229.1 161.5 1271.6 130.5M1271.6 130.5Q1308.9 178.3 1347.5 225.1M1328 365.1Q1357.2 406.6 1389.8 445.4M1256.5 451.9Q1292.6 478 1326.6 506.8M391.6 1000Q401.9 999.2 412.2 1000M412.2 1000Q448.3 915.9 484.2 831.6M1600 972.6Q1598.7 986.3 1600 1000M1582.8 1000Q1591.4 1002.2 1600 1000M1320.9 845.6Q1339.2 799.4 1354.8 752.3M626.1 863.4Q624.8 862.1 626.6 862.4M412.2 1000Q445.7 1001.2 479.2 1000M484.2 831.6Q523.9 802.4 565 775.2M565 775.2Q596 818.6 626.6 862.4M1237.8 1000Q1266 998.1 1294.2 1000M1213 971.9Q1227 984.6 1237.8 1000M1252.1 908.1Q1273.5 950.2 1294.4 992.6M1059.4 1000Q1148.6 1001.7 1237.8 1000M1059.4 1000Q1059.7 994.3 1061.8 988.9M1169.1 464.6Q1237.6 562.3 1302.7 662.4M1331.9 627.1Q1334.9 620.4 1336.2 613.3M722.1 453.8Q800.6 473 878.7 494.1M887.4 323.7Q927.1 390.8 963.6 459.6M878.7 494.1Q920.7 475.6 963.6 459.6M1484.6 434.2Q1490.4 350.3 1492.8 266.2M1380.2 254.9Q1436.3 262.3 1492.8 266.2M1169.1 464.6Q1236.8 564.7 1304.4 664.8M1238 681.4Q1271.2 673 1304.4 664.8M1100.6 451.1Q1166.7 564 1234.2 676.1M1100.6 451.1Q1100.7 450.4 1100.8 451.1M1176.3 352.1Q1182 305.4 1188.7 258.8M1046.1 464.8Q1073.7 459.1 1100.8 451.1M1046.1 464.8Q1058.6 351.1 1069.7 237.3M1069.7 237.3Q1122.3 244 1175.3 247.4M0 626.9Q-0.3 678 0 729.2M0 626.9Q80.5 618.9 160.7 608M1225.5 46.2Q1265 43.6 1304.2 38M1304.2 38Q1305.6 50.2 1304.6 62.4M1202.9 87.7Q1235.8 105.8 1269.2 122.8M1600 538.4Q1599.8 569.1 1600 599.8M1522 489.1Q1561.8 512.5 1600 538.4M858.4 756.1Q873.8 699.9 891.5 644.5M891.5 644.5Q996.8 636 1102.1 628.4M998.8 717.2Q1051.7 674.3 1102.1 628.4M910.1 786.4Q953.2 750.2 998.8 717.2M46.2 0Q72.7 2 99.1 0M46.2 0Q47.3 28 52.4 55.5M1100.6 451Q1167.8 563.3 1234.2 676.1M1005.2 414.8Q1007.2 440.9 1010.2 466.8M1005.2 414.8Q1053.2 432.1 1100.6 451M1038.5 936.8Q1051.8 945.5 1062.5 957.2M999.9 723.2Q1021.3 829.6 1038.5 936.8M582.6 275.2Q586.6 243 588.6 210.6M534.2 304.5Q557.8 288.8 582.6 275.2M1567.9 0Q1584 0 1600 0M1600 0Q1600.9 62.5 1600 124.9M1524.4 61.1Q1563.6 91.4 1600 124.9M821.6 670.9Q841.2 651 861.5 631.8M774.8 642.2Q775.5 619.5 776.5 596.8M776.5 596.8Q812.5 575.4 846.3 550.7M1600 124.9Q1599.9 177.1 1600 229.2M1576.3 233.7Q1588.5 233.5 1600 229.2M1496.8 87.7Q1536.9 160.5 1576.3 233.7M1029.9 0Q1082.2 1.5 1134.6 0M1151.4 123.6Q1169.2 105 1186.9 86.2M574 619.4Q656.3 642.5 737.4 669.7M682 543.3Q728.3 571.7 776.5 596.8M1307.2 0Q1369.6 0.8 1432 0M1316.5 65.7Q1372.4 61.1 1428.3 55.8M1304.2 38Q1305.4 19 1307.2 0M1150 126Q1169.7 157.5 1185.6 191.1M627.2 1000Q709.4 1001.6 791.6 1000M626.6 862.4Q662.7 871.7 697.6 884.7M790.8 994.7Q792.9 997.1 791.6 1000M0 0Q23.1 1.2 46.2 0M0 0Q0.9 30.4 0 60.9M1239 0Q1273.1 -0.7 1307.2 0M1256.5 882.3Q1276.7 873.1 1297.7 865.7M1177 756.8Q1196 641.9 1215.3 527.1M1215.3 527.1Q1284 640.4 1354.8 752.3M912.9 839.2Q976.2 887.4 1038.5 936.8M910.1 786.4Q952.5 751.2 996.9 718.6M0 539Q-0.2 583 0 626.9M1600 229.2Q1600.6 383.8 1600 538.4M1492.8 266.2Q1494.6 267.1 1494.5 265.1M1494.5 265.1Q1534.7 247.6 1576.3 233.7M568 267.8Q592.8 279.8 617.3 292.5M568 267.8Q602.1 171.7 636.9 75.9M787 1000Q924.2 1001.4 1061.5 1000M787 1000Q826.7 942.5 868.7 886.7M1061.5 1000Q1063.3 978.6 1062.5 957.2'/%3E%3C/g%3E%3C/svg%3E") center / 1600px 1000px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.075'/%3E%3C/svg%3E") repeat,
+    repeating-linear-gradient(90deg, transparent 0 94px, rgba(46,66,58,.045) 94px 95px),
+        linear-gradient(90deg, transparent calc(100% - 82px),
+      var(--ask-band-line) calc(100% - 82px), var(--ask-band-line) calc(100% - 81px),
+      var(--ask-band) calc(100% - 81px), var(--ask-band) 100%),
+    radial-gradient(122% 82% at 50% 44%, transparent 40%, rgba(52,78,66,.20) 100%);
+  background-size:1120px 700px, 140px 140px, auto, auto, auto, auto;
+  background-repeat:no-repeat, repeat, repeat, repeat, repeat, repeat;
+  background-position:center, 0 0, 0 0, 0 0, 0 0, 0 0;
+  mix-blend-mode:multiply;
+}
+.ask-veil{background:linear-gradient(180deg,rgba(237,243,236,.10) 0%,transparent 12%,transparent 80%,rgba(214,226,214,.32) 100%)}
+
+/* 书口里的朱砂小印 */
+.view[data-view="ask"] .ask-view::before{
+  content:"問";position:absolute;right:36px;top:272px;
+  width:34px;height:34px;display:flex;align-items:center;justify-content:center;
+  font-family:var(--serif);font-size:19px;line-height:1;color:rgba(168,65,43,.80);
+  border:1.5px solid rgba(168,65,43,.55);border-radius:3px;
+  letter-spacing:0;background:rgba(248,252,248,.6);
+  box-shadow:0 6px 16px -12px rgba(60,80,66,.9);
+  pointer-events:none;user-select:none;
+}
+@media(max-width:1100px){.view[data-view="ask"] .ask-view::before{display:none}}
+
+/* ===== 问·AI · 汝窑天青 · 组件配色（2026-12 亮色重做） =====
+   天青底 + 石青/朱砂冷暖两头；对话面板仍是墨色玻璃，形成「青瓷上开墨池」的对比 */
+.view[data-view="ask"]{
+  --q-paper:#E9F0E7;--q-ink:#1E2A24;--q-ink-2:rgba(30,42,36,.66);
+  --q-gold:#B8863F;--q-gold-2:#9A6A28;--q-cinn:#A8412B;
+  --q-line:rgba(60,48,32,.16);--q-line-2:rgba(60,48,32,.30);
+}
+.view[data-view="ask"] .section-title{color:#16241E;text-shadow:0 1px 0 rgba(255,255,255,.55)}
+.view[data-view="ask"] .ask-view .kicker{color:#A8412B}
+.view[data-view="ask"] .section-sub{color:rgba(22,36,30,.62)}
+
+.view[data-view="ask"] .ask-view::after{color:rgba(27,38,33,.34);border-left-color:rgba(27,38,33,.14)}
+.view[data-view="ask"] .section-head::after{background:linear-gradient(90deg,rgba(60,48,32,.34),rgba(60,48,32,.1) 46%,rgba(60,48,32,0))}
+
+/* 指标条：纸片 */
+.ask-metrics{background:rgba(50,74,62,.16);border:1px solid rgba(50,74,62,.15);
+  box-shadow:0 24px 60px -52px rgba(60,44,20,.9),inset 0 1px 0 rgba(255,255,255,.5)}
+.ask-metric{background:linear-gradient(180deg,rgba(252,255,251,.94),rgba(243,250,245,.88))}
+.ask-metric:hover{background:linear-gradient(180deg,#FFFFFF,#F2FAF5)}
+.ask-metric::after{background:linear-gradient(90deg,rgba(168,65,43,.55),transparent 68%)}
+.ask-metric::before{color:rgba(27,38,33,.3)}
+.ask-metric b{color:#1B2621;text-shadow:none}
+.ask-metric b em{color:#A8412B}
+.ask-metric span{color:rgba(27,38,33,.5)}
+
+/* 右栏：纸卡 */
+.ask-card{border:1px solid rgba(50,74,62,.16);
+  background:linear-gradient(180deg,rgba(252,255,251,.92),rgba(240,248,243,.86));
+  box-shadow:0 28px 70px -60px rgba(60,44,20,.95)}
+.ask-card h4{color:#1B2621}
+.ask-card h4 em{color:#A8412B}
+.ask-cat{border-top:1px solid rgba(60,48,32,.12)}
+.ask-cat summary{color:rgba(27,38,33,.9)}
+.ask-cat summary:hover{color:#A8412B}
+.ask-cat .arw,.ask-cat .n{color:rgba(168,65,43,.62)}
+.ask-cat li{color:rgba(27,38,33,.62)}
+.ask-cat li::before{background:rgba(168,65,43,.42)}
+.ask-cat li:hover{color:#A8412B}
+.ask-card p{color:rgba(27,38,33,.68)}
+.ask-card p b{color:#1B2621}
+.ask-card code{color:#A8412B;background:rgba(168,65,43,.08)}
+.ans-go,.ask-ai-open{color:#A8412B;border-bottom-color:rgba(168,65,43,.4)}
+.ans-go:hover,.ask-ai-open:hover{border-bottom-color:#A8412B}
+
+/* 面板维持墨色，只把外阴影调柔，避免压在纸上发死 */
+.ask-panel{box-shadow:0 56px 96px -54px rgba(34,58,50,.55),0 14px 34px -22px rgba(34,58,50,.38),inset 0 1px 0 rgba(226,244,236,.09)}
+
+/* 问·AI · 天青 · 细节精修（列表符号 / 指标微光 / 面板边缘） */
+.view[data-view="ask"] .ask-cat li::before{width:3px;height:3px;border-radius:50%;left:-10px;opacity:.85;background:rgba(168,65,43,.52)}
+.view[data-view="ask"] .ask-cat li:hover::before{width:6px;border-radius:2px;background:rgba(168,65,43,.9)}
+.view[data-view="ask"] .ask-metrics{box-shadow:0 26px 62px -56px rgba(46,74,60,.9),inset 0 1px 0 rgba(255,255,255,.62)}
+.view[data-view="ask"] .ask-metric b{font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.view[data-view="ask"] .ask-panel{border-color:rgba(28,52,44,.5);
+  box-shadow:0 56px 96px -54px rgba(30,56,46,.5),0 14px 34px -22px rgba(30,56,46,.34),inset 0 1px 0 rgba(214,236,226,.10)}
+
+/* 问·AI · 天青 · 折叠标记与质感收口 */
+.view[data-view="ask"] .ask-cat summary::marker{content:"";font-size:0}
+.view[data-view="ask"] .ask-cat summary{letter-spacing:.02em}
+.view[data-view="ask"] .ask-cat .arw{font-size:10px;color:rgba(168,65,43,.72);transition:transform .22s var(--ease)}
+.view[data-view="ask"] .ask-cat[open] .arw{color:rgba(168,65,43,.9)}
+.view[data-view="ask"] .ask-metric{background:linear-gradient(180deg,rgba(253,255,252,.96),rgba(240,247,242,.9));
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
+.view[data-view="ask"] .ask-metrics{border-color:rgba(40,72,60,.22);background:rgba(40,72,60,.22)}
+
+/* ===== 问·AI · 第五版：右栏密度与书口收口 ===== */
+/* 书口：只留发丝线与印，不做色块 */
+.view[data-view="ask"] .ask-view::before{right:26px;top:262px;width:36px;height:36px;font-size:20px;
+  border-width:1px;box-shadow:0 1px 0 rgba(255,255,255,.5) inset}
+
+/* 右栏：门类条目双列排布，压掉大片空白 */
+.view[data-view="ask"] .ask-cat{padding:0}
+.view[data-view="ask"] .ask-cat summary{font-size:13px;letter-spacing:.06em;padding:9px 0}
+.view[data-view="ask"] .ask-cat ul{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px;padding:2px 0 9px 4px}
+.view[data-view="ask"] .ask-cat li{padding:5px 0;font-size:12.5px;letter-spacing:.02em;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.view[data-view="ask"] .ask-cat .arw{font-size:7px;width:10px;flex:none;color:rgba(168,65,43,.42);
+  transform:translateY(-.5px)}
+.view[data-view="ask"] .ask-cat[open] .arw{transform:rotate(90deg) translateX(-.5px);color:rgba(168,65,43,.6)}
+.view[data-view="ask"] .ask-cat .n{font-size:10.5px;font-variant-numeric:tabular-nums;
+  color:rgba(168,65,43,.55);padding-left:10px;border-left:1px solid rgba(60,48,32,.14)}
+@media(max-width:1200px){
+  .view[data-view="ask"] .ask-cat ul{grid-template-columns:1fr}
+}
+@media(max-width:1100px){
+  .view[data-view="ask"] .ask-view::before{display:none}
+}
+
+/* ===== 问·AI · 釉面纹样（团花 · 菱格 · 回纹角） ===== */
+.ask-pat{position:absolute;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%23B08A3E' stroke-width='.8' stroke-opacity='.5'%3E%3Cellipse cx=%2280%22 cy=%2244%22 rx=%2214%22 ry=%2227%22 transform=%22rotate(0 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2244%22 rx=%2214%22 ry=%2227%22 transform=%22rotate(36 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2244%22 rx=%2214%22 ry=%2227%22 transform=%22rotate(72 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2244%22 rx=%2214%22 ry=%2227%22 transform=%22rotate(108 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2244%22 rx=%2214%22 ry=%2227%22 transform=%22rotate(144 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2244%22 rx=%2214%22 ry=%2227%22 transform=%22rotate(180 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2244%22 rx=%2214%22 ry=%2227%22 transform=%22rotate(216 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2244%22 rx=%2214%22 ry=%2227%22 transform=%22rotate(252 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2244%22 rx=%2214%22 ry=%2227%22 transform=%22rotate(288 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2244%22 rx=%2214%22 ry=%2227%22 transform=%22rotate(324 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2258%22 rx=%228.5%22 ry=%2216%22 transform=%22rotate(18 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2258%22 rx=%228.5%22 ry=%2216%22 transform=%22rotate(54 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2258%22 rx=%228.5%22 ry=%2216%22 transform=%22rotate(90 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2258%22 rx=%228.5%22 ry=%2216%22 transform=%22rotate(126 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2258%22 rx=%228.5%22 ry=%2216%22 transform=%22rotate(162 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2258%22 rx=%228.5%22 ry=%2216%22 transform=%22rotate(198 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2258%22 rx=%228.5%22 ry=%2216%22 transform=%22rotate(234 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2258%22 rx=%228.5%22 ry=%2216%22 transform=%22rotate(270 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2258%22 rx=%228.5%22 ry=%2216%22 transform=%22rotate(306 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2258%22 rx=%228.5%22 ry=%2216%22 transform=%22rotate(342 80 80)%22/%3E%3Ccircle cx='80' cy='80' r='54'/%3E%3Ccircle cx='80' cy='80' r='30'/%3E%3Ccircle cx='80' cy='80' r='10'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='30' viewBox='0 0 96 30'%3E%3Cpath d='M0 15 Q24 2 48 15 T96 15' fill='none' stroke='%232E6A73' stroke-width='.9' stroke-opacity='.5'/%3E%3Cpath d='M0 24 Q24 11 48 24 T96 24' fill='none' stroke='%232E6A73' stroke-width='.7' stroke-opacity='.28'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(60deg, rgba(44,74,66,.062) 0 1px, transparent 1px 30px),
+    repeating-linear-gradient(-60deg, rgba(44,74,66,.05) 0 1px, transparent 1px 30px);
+  background-repeat:no-repeat, repeat-x, repeat, repeat;
+  background-position:right 14px top 92px, 0 100%, 0 0, 0 0;
+  background-size:290px 290px, 96px 30px, auto, auto;
+  opacity:.44;mix-blend-mode:multiply;
+}
+.ask-pat::before{content:"";position:absolute;left:0;top:92px;bottom:0;width:34px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Cpath d='M2 24V2h22v20H10V10h10' fill='none' stroke='%23A9863C' stroke-width='.9' stroke-opacity='.6'/%3E%3C/svg%3E");background-repeat:repeat-y;background-size:34px 34px;opacity:.55}
+.ask-pat::after{content:"";position:absolute;right:0;bottom:42px;width:232px;height:124px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='96' viewBox='0 0 180 96'%3E%3Cg fill='none' stroke='%232E6A73' stroke-width='1' stroke-opacity='.45'%3E%3Cpath d='M34 78C10 78 4 52 24 44C22 20 50 10 66 26C74 6 106 6 114 26C134 18 154 34 148 54C168 64 162 84 142 84'/%3E%3Cpath d='M52 46c6-10 20-10 24 2 4-8 14-8 18 0'/%3E%3Cpath d='M34 78c8-6 16-6 24-2'/%3E%3Cpath d='M142 84c-8-6-16-6-24-2'/%3E%3C/g%3E%3C/svg%3E");background-repeat:no-repeat;background-size:contain;
+  background-position:right bottom;opacity:.62}
+.ask-pat2{position:absolute;inset:0;z-index:0;pointer-events:none;mix-blend-mode:multiply}
+.ask-pat2::before{content:"";position:absolute;left:-118px;top:452px;width:248px;height:248px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%23B08A3E' stroke-width='.8' stroke-opacity='.5'%3E%3Cellipse cx=%2280%22 cy=%2244%22 rx=%2214%22 ry=%2227%22 transform=%22rotate(0 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2244%22 rx=%2214%22 ry=%2227%22 transform=%22rotate(36 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2244%22 rx=%2214%22 ry=%2227%22 transform=%22rotate(72 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2244%22 rx=%2214%22 ry=%2227%22 transform=%22rotate(108 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2244%22 rx=%2214%22 ry=%2227%22 transform=%22rotate(144 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2244%22 rx=%2214%22 ry=%2227%22 transform=%22rotate(180 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2244%22 rx=%2214%22 ry=%2227%22 transform=%22rotate(216 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2244%22 rx=%2214%22 ry=%2227%22 transform=%22rotate(252 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2244%22 rx=%2214%22 ry=%2227%22 transform=%22rotate(288 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2244%22 rx=%2214%22 ry=%2227%22 transform=%22rotate(324 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2258%22 rx=%228.5%22 ry=%2216%22 transform=%22rotate(18 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2258%22 rx=%228.5%22 ry=%2216%22 transform=%22rotate(54 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2258%22 rx=%228.5%22 ry=%2216%22 transform=%22rotate(90 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2258%22 rx=%228.5%22 ry=%2216%22 transform=%22rotate(126 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2258%22 rx=%228.5%22 ry=%2216%22 transform=%22rotate(162 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2258%22 rx=%228.5%22 ry=%2216%22 transform=%22rotate(198 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2258%22 rx=%228.5%22 ry=%2216%22 transform=%22rotate(234 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2258%22 rx=%228.5%22 ry=%2216%22 transform=%22rotate(270 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2258%22 rx=%228.5%22 ry=%2216%22 transform=%22rotate(306 80 80)%22/%3E%3Cellipse cx=%2280%22 cy=%2258%22 rx=%228.5%22 ry=%2216%22 transform=%22rotate(342 80 80)%22/%3E%3Ccircle cx='80' cy='80' r='54'/%3E%3Ccircle cx='80' cy='80' r='30'/%3E%3Ccircle cx='80' cy='80' r='10'/%3E%3C/g%3E%3C/svg%3E");background-repeat:no-repeat;background-size:248px 248px;opacity:.32}
+.ask-pat2::after{content:"";position:absolute;left:0;right:0;bottom:40px;height:8px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='8' viewBox='0 0 120 8'%3E%3Cg fill='%23A8412B' fill-opacity='.5'%3E%3Ccircle cx='4' cy='4' r='2'/%3E%3Ccircle cx='24' cy='4' r='2'/%3E%3Ccircle cx='44' cy='4' r='2'/%3E%3Ccircle cx='64' cy='4' r='2'/%3E%3Ccircle cx='84' cy='4' r='2'/%3E%3Ccircle cx='104' cy='4' r='2'/%3E%3C/g%3E%3C/svg%3E");background-repeat:repeat-x;background-size:120px 8px;opacity:.5}
+
+@media(max-width:820px){
+  .ask-pat{background-image:
+    repeating-linear-gradient(60deg, rgba(46,66,58,.048) 0 1px, transparent 1px 30px),
+    repeating-linear-gradient(-60deg, rgba(46,66,58,.038) 0 1px, transparent 1px 30px);
+    background-repeat:repeat, repeat;
+  }
+  .ask-pat::before{width:36px;height:36px;opacity:.3;left:16px;top:16px}
+  .ask-pat::after{display:none}
+}
+
+/* 右栏空白处只留团花与印，撤竖排题识避免三层叠字 */
+.view[data-view="ask"] .ask-view::after{display:none}
+.view[data-view="ask"] .ask-view::before{right:20px;top:221px;background:rgba(253,255,252,.5)}
 </style>
 </head>
 <body>

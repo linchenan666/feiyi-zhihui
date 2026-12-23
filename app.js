@@ -2466,6 +2466,7 @@ var G_W = 1440, G_H = 900, G_CX = 720, G_CY = 470;
 
   /* ================= ASK ================= */
   var askHistory = [], typingTimer = null, askTurns = 0, askFn = null;
+  var ASK_LOG = "feiyi.ask.log.v1"; /* 对话历史：本机浏览器留存，切页/刷新不丢 */
 
   /* ---- 在线大模型：OpenAI 兼容接口，Key 只落本机 localStorage ---- */
   var AI_STORE = "feiyi.ask.ai.v1";
@@ -2565,6 +2566,8 @@ var G_W = 1440, G_H = 900, G_CX = 720, G_CY = 470;
 
     el.innerHTML =
       '<div class="ask-bg" aria-hidden="true"></div>' +
+      '<div class="ask-pat" aria-hidden="true"></div>' +
+      '<div class="ask-pat2" aria-hidden="true"></div>' +
       '<div class="ask-veil" aria-hidden="true"></div>' +
       '<div class="section-wrap ask-view">' +
         '<div class="section-head rv">' +
@@ -2645,8 +2648,18 @@ var G_W = 1440, G_H = 900, G_CX = 720, G_CY = 470;
     var body = $("#ask-body"), input = $("#ask-input"), send = $("#ask-send");
     if (!body) return;
     askHistory = []; askTurns = 0; typingTimer = null;
-    updateTurns();
-    showEmpty();
+    var restored = askLoad();
+    if (restored) {
+      body.innerHTML = restored.html;
+      askHistory = restored.hist || [];
+      askTurns = restored.turns || 0;
+      lastTopic = restored.topic || "";
+      updateTurns();
+      body.scrollTop = body.scrollHeight;
+    } else {
+      updateTurns();
+      showEmpty();
+    }
     setAskStatus();
 
     function showEmpty() {
@@ -2660,9 +2673,7 @@ var G_W = 1440, G_H = 900, G_CX = 720, G_CY = 470;
             }).join("") +
           '</div>' +
         '</div>';
-      $$(".ask-starters button", body).forEach(function (b) {
-        b.addEventListener("click", function () { ask(b.getAttribute("data-q")); });
-      });
+      askClearLog();
     }
 
     function ask(q) {
@@ -2688,6 +2699,10 @@ var G_W = 1440, G_H = 900, G_CX = 720, G_CY = 470;
     }
 
     askFn = ask;
+    body.addEventListener("click", function (ev) {
+      var b = ev.target.closest("[data-q]");
+      if (b && body.contains(b)) ask(b.getAttribute("data-q"));
+    });
 
     send.addEventListener("click", function () { ask(input.value); });
     input.addEventListener("keydown", function (ev) {
@@ -2788,6 +2803,28 @@ var G_W = 1440, G_H = 900, G_CX = 720, G_CY = 470;
     setTimeout(function () { input.focus({ preventScroll: true }); }, 400);
   }
 
+  function askSave() {
+    try {
+      var body = $("#ask-body");
+      if (!body || body.querySelector(".think-dots")) return;
+      if (!body.querySelector(".msg")) { askClearLog(); return; }
+      localStorage.setItem(ASK_LOG, JSON.stringify({
+        html: body.innerHTML, turns: askTurns,
+        hist: askHistory.slice(-8), topic: lastTopic || "", t: Date.now()
+      }));
+    } catch (e) {}
+  }
+  function askLoad() {
+    try {
+      var raw = localStorage.getItem(ASK_LOG);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (!o || typeof o.html !== "string" || o.html.indexOf('class="msg') < 0) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+  function askClearLog() { try { localStorage.removeItem(ASK_LOG); } catch (e) {} }
+
   function updateTurns() {
     var t = $("#ask-turns");
     if (t) t.innerHTML = askTurns + "<em>轮</em>";
@@ -2838,12 +2875,9 @@ var G_W = 1440, G_H = 900, G_CX = 720, G_CY = 470;
       var goHtml = ans.itemId ? '<a class="ans-go" href="#/item/' + esc(ans.itemId) + '">看展品档案 <span>→</span></a>' : "";
       foot.innerHTML = relHtml + goHtml + '<div class="src">' + esc(ans.src || "") + "</div>";
       foot.hidden = false;
-      foot.addEventListener("click", function (ev) {
-        var btn = ev.target.closest(".ans-rel button");
-        if (btn && askFn) askFn(btn.getAttribute("data-q"));
-      });
       var body = $("#ask-body");
       if (body) body.scrollTop = body.scrollHeight;
+      askSave();
     });
   }
 
@@ -3030,11 +3064,8 @@ var G_W = 1440, G_H = 900, G_CX = 720, G_CY = 470;
         (hit.itemId ? '<a class="ans-go" href="#/item/' + esc(hit.itemId) + '">看展品档案 <span>→</span></a>' : "") +
         '<div class="src">' + esc("在线生成 · " + aiLabel(cfg) + " · " + ((Date.now() - t0) / 1000).toFixed(1) + "s") + '</div>';
       foot.hidden = false;
-      foot.addEventListener("click", function (ev) {
-        var btn = ev.target.closest(".ans-rel button");
-        if (btn && askFn) askFn(btn.getAttribute("data-q"));
-      });
       scrollBody();
+      askSave();
     }
 
     var headers = { "Content-Type": "application/json" };

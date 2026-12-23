@@ -2465,169 +2465,408 @@ var G_W = 1440, G_H = 900, G_CX = 720, G_CY = 470;
   }
 
   /* ================= ASK ================= */
-  var askHistory = [], typingTimer = null;
+  var askHistory = [], typingTimer = null, askTurns = 0, askFn = null;
+
+  /* ---- 在线大模型：OpenAI 兼容接口，Key 只落本机 localStorage ---- */
+  var AI_STORE = "feiyi.ask.ai.v1";
+  var AI_BRIDGE = "http://127.0.0.1:8765";
+  var bridgeState = null, bridgeTried = false;
+  var askEscBound = false;
+  var AI_PROVIDERS = [
+    { id: "ark", name: "豆包 · 方舟", url: "https://ark.cn-beijing.volces.com/api/v3/chat/completions", model: "doubao-seed-1-6-250615" },
+    { id: "deepseek", name: "DeepSeek", url: "https://api.deepseek.com/chat/completions", model: "deepseek-chat" },
+    { id: "qwen", name: "通义千问", url: "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions", model: "qwen-plus" },
+    { id: "kimi", name: "月之暗面 Kimi", url: "https://api.moonshot.cn/v1/chat/completions", model: "moonshot-v1-8k" },
+    { id: "custom", name: "自定义 · OpenAI 兼容", url: "", model: "" }
+  ];
+  var AI_SYS = "你是「非遗智汇·河南非遗智能数字展厅」的讲解员。用中文口语回答，2 到 4 句，先说结论再补一句由来或工艺，不超过 150 字。只讲你能确定的：具体年代、传承人姓名、统计数字不确定就不要说，不要编。问题超出非遗与河南文化范围时，直接说明这不属于展厅讲解范围，再给一条可以问的方向。不要用列表，不要加链接，不要复述问题。";
+
+  function aiCfg() {
+    if (bridgeState) {
+      return { url: AI_BRIDGE + "/api/chat", model: bridgeState.model || "", key: "", bridge: true };
+    }
+    try {
+      var c = JSON.parse(localStorage.getItem(AI_STORE) || "null");
+      return c && c.url && c.key && c.model ? c : null;
+    } catch (e) { return null; }
+  }
+  function aiBridgeCheck() {
+    if (bridgeTried) return;
+    bridgeTried = true;
+    if (!window.fetch) return;
+    var c = window.AbortController ? new AbortController() : null;
+    var t = setTimeout(function () { if (c) c.abort(); }, 1600);
+    fetch(AI_BRIDGE + "/api/health", c ? { signal: c.signal } : {}).then(function (r) { return r.json(); }).then(function (j) {
+      clearTimeout(t);
+      if (j && j.ok) {
+        bridgeState = j;
+        setAskStatus();
+        var p = $(".ask-empty p");
+        if (p) p.textContent = aiEmptyCopy();
+      }
+    }).catch(function () { clearTimeout(t); });
+  }
+  function aiPut(c) { try { localStorage.setItem(AI_STORE, JSON.stringify(c)); } catch (e) {} }
+  function aiDrop() { try { localStorage.removeItem(AI_STORE); } catch (e) {} }
+  function aiLabel(cfg) {
+    if (!cfg) return "";
+    if (cfg.bridge) return "本地桥";
+    var hit = null;
+    AI_PROVIDERS.forEach(function (x) { if (x.url === cfg.url) hit = x; });
+    return hit && hit.id !== "custom" ? hit.name : cfg.model;
+  }
+  function aiEmptyCopy() {
+    var cfg = aiCfg();
+    if (cfg) return "已接上本地模型通道" + (cfg.bridge && bridgeState && bridgeState.provider ? "（" + bridgeState.provider + "）" : "") + "，问什么都能答；断网或接口失败会自动回落到本地知识库。";
+    return byId.length + " 项河南国家级非遗的来历、工艺与看点都在本地知识库里。不联网也能答；答不上来会直说，不会编。";
+  }
+  function aiMessages(text) {
+    var msgs = [{ role: "system", content: AI_SYS }];
+    askHistory.slice(-3).forEach(function (h) {
+      if (h && h.q && h.a) {
+        msgs.push({ role: "user", content: h.q });
+        msgs.push({ role: "assistant", content: String(h.a).slice(0, 300) });
+      }
+    });
+    msgs.push({ role: "user", content: resolveAsk(text) });
+    return msgs;
+  }
+
+  var ASK_STARTERS = [
+    { q: "什么是非物质文化遗产", d: "概念、范围与保护框架" },
+    { q: "河南有多少项国家级非遗", d: "数量、批次与门类分布" },
+    { q: "第一次来，推荐先看什么", d: "按视觉冲击给一条动线" },
+    { q: "钧瓷为什么每件都不一样", d: "窑变：入窑一色，出窑万彩" }
+  ];
+  var ASK_CAT_ORDER = ["戏曲", "曲艺", "技艺", "美术", "体育", "民俗"];
+
+  function askGroups() {
+    var map = {}, order = ASK_CAT_ORDER.slice();
+    byId.forEach(function (it) {
+      if (!map[it.category]) map[it.category] = [];
+      map[it.category].push(it);
+    });
+    Object.keys(map).forEach(function (k) { if (order.indexOf(k) < 0) order.push(k); });
+    return order.filter(function (k) { return map[k] && map[k].length; })
+      .map(function (k) { return { name: k, items: map[k] }; });
+  }
 
   function renderAsk() {
     var el = $("#view-ask");
-    var hot = ["什么是非物质文化遗产", "河南有多少项国家级非遗", "第一次来，推荐先看什么", "钧瓷为什么每件都不一样", "打铁花是怎么打的", "太极拳是陈家沟发明的吗"];
-    var askModeLabel = (typeof REMOTE_API === "object" && REMOTE_API.key)
-      ? '<button class="mode-switch" id="ask-mode" type="button" aria-pressed="false" title="有 key 时切换在线大模型回答">离线 ⇄ 在线</button>'
-      : '';
+    var groups = askGroups();
+    var catHtml = groups.map(function (g, gi) {
+      var lis = g.items.map(function (it) {
+        return '<li data-q="' + esc(it.name + "有什么特点") + '">' + it.name + '</li>';
+      }).join("");
+      return '<details class="ask-cat"' + (gi === 0 ? " open" : "") + '>' +
+        '<summary><span class="arw">▶</span>' + g.name + '<span class="n">' + g.items.length + '</span></summary>' +
+        '<ul>' + lis + '</ul></details>';
+    }).join("");
+
     el.innerHTML =
       '<div class="ask-bg" aria-hidden="true"></div>' +
       '<div class="ask-veil" aria-hidden="true"></div>' +
       '<div class="section-wrap ask-view">' +
         '<div class="section-head rv">' +
-          '<div class="kicker">04 · 智能问答 · 离线知识库</div>' +
+          '<div class="kicker">04 · 智能问答 · 本地优先</div>' +
           '<h2 class="section-title">问它 · 河南非遗</h2>' +
-          '<p class="section-sub">内置离线知识库随问随答、永不掉线；接入豆包/千问 API 后可升级在线大模型回答（双层架构已预留）。</p>' +
+          '<p class="section-sub">内置离线知识库随问随答、永不掉线；接入任意 OpenAI 兼容接口（豆包方舟 / DeepSeek / 通义 / Kimi）即切到在线大模型生成。</p>' +
+        '</div>' +
+        '<div class="ask-metrics rv" style="--d:.06s">' +
+          '<div class="ask-metric"><b>' + KB_ALL.length + '<em>条</em></b><span>知识条目</span></div>' +
+          '<div class="ask-metric"><b>' + byId.length + '<em>项</em></b><span>招牌展品</span></div>' +
+          '<div class="ask-metric"><b>' + groups.length + '<em>类</em></b><span>覆盖门类</span></div>' +
+          '<div class="ask-metric"><b id="ask-turns">0<em>轮</em></b><span>本轮对话</span></div>' +
         '</div>' +
         '<div class="ask-layout">' +
           '<div class="ask-panel rv" style="--d:.1s">' +
             '<div class="ask-head">' +
-              '<span class="seal-sm">讲</span><b>非遗讲解员</b>' +
-              '<span class="status" id="ask-status"><i></i>内置知识库 · 离线模式</span>' + askModeLabel +
+              '<span class="seal-sm">讲</span>' +
+              '<span class="id"><b>非遗讲解员</b><small>离线知识库 · 零上传</small></span>' +
+              '<span class="status" id="ask-status"><i></i><b id="ask-status-t">离线知识库</b></span>' +
+              '<button class="ask-gear" id="ask-gear" type="button" aria-label="接入大模型" title="接入大模型">' +
+                '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 8h9M17 8h4M3 16h5M13 16h8"/><circle cx="14.5" cy="8" r="2.4"/><circle cx="10.5" cy="16" r="2.4"/></svg>' +
+              '</button>' +
+              '<button class="ask-clear" id="ask-clear" type="button" aria-label="清空对话" title="清空对话">' +
+                '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>' +
+              '</button>' +
             '</div>' +
             '<div class="ask-body" id="ask-body"></div>' +
-            '<div class="ask-suggests" id="ask-suggests">' +
-              hot.map(function (h) { return '<button type="button">' + h + '</button>'; }).join("") +
+            '<div class="ask-ai" id="ask-ai" hidden>' +
+              '<div class="ask-ai-in" role="dialog" aria-label="接入大模型">' +
+                '<h5>接入大模型<em>可选 · 不填就走离线</em></h5>' +
+                '<label><span>服务商</span><select id="ai-prov">' +
+                  AI_PROVIDERS.map(function (p) {
+                    return '<option value="' + p.id + '">' + esc(p.name) + '</option>';
+                  }).join("") +
+                '</select></label>' +
+                '<label><span>接口地址</span><input id="ai-url" type="text" spellcheck="false" placeholder="https://.../chat/completions"></label>' +
+                '<label><span>模型</span><input id="ai-model" type="text" spellcheck="false" placeholder="deepseek-chat"></label>' +
+                '<label><span>API Key</span><input id="ai-key" type="password" spellcheck="false" autocomplete="off" placeholder="sk-..."></label>' +
+                '<p class="ask-ai-note">Key 只写进这台电脑浏览器的 localStorage，只发往你上面填的接口，不上传别处；断网或接口失败会自动回落本地知识库。</p>' +
+                '<div class="ask-ai-act">' +
+                  '<button class="ghost" id="ai-test" type="button">测试连接</button>' +
+                  '<button class="primary" id="ai-save" type="button">保存并启用</button>' +
+                  '<button class="ghost" id="ai-off" type="button">断开</button>' +
+                '</div>' +
+                '<div class="ask-ai-msg" id="ai-msg"></div>' +
+              '</div>' +
             '</div>' +
             '<div class="ask-input">' +
-              '<input id="ask-input" type="text" placeholder="问一件非遗的事…" aria-label="输入问题" autocomplete="off">' +
-              '<button id="ask-send" type="button">发送</button>' +
+              '<div class="box">' +
+                '<input id="ask-input" type="text" placeholder="问一件非遗的事，例如「汝瓷的开片是怎么来的」" aria-label="输入问题" autocomplete="off">' +
+                '<button class="send" id="ask-send" type="button" aria-label="发送">' +
+                  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 6l6 6-6 6"/></svg>' +
+                '</button>' +
+              '</div>' +
+              '<div class="ask-hint"><span><kbd>Enter</kbd> 发送 · 支持「它 / 这个」指代追问</span><span id="ask-net">本地检索 · 不出网</span></div>' +
             '</div>' +
           '</div>' +
           '<aside class="ask-side rv" style="--d:.18s">' +
-            '<div class="note">' +
-              '<h4>双层架构 · 离线优先</h4>' +
-              '<p>当前由内置知识库回答（<code>data.js</code> 中的 <code>KB_ALL</code>），演示永不掉线。接入豆包/千问时，仅需在 <code>app.js</code> 顶部 <code>REMOTE_API</code> 填写密钥并启用，回答即切换为大模型生成。</p>' +
-              '<ul class="ask-hot">' +
-                byId.slice(0, 8).map(function (it) {
-                  return '<li data-q="' + esc(it.name + "有什么特点") + '">' + it.name + ' · 问一句</li>';
-                }).join("") +
-              '</ul>' +
+            '<div class="ask-card">' +
+              '<h4>它认识什么<em>' + byId.length + ' 项 · ' + groups.length + ' 门类</em></h4>' +
+              catHtml +
+            '</div>' +
+            '<div class="ask-card">' +
+              '<h4>它的边界<em>不知道就说不知道</em></h4>' +
+              '<p>离线知识库只收录本展厅的 ' + byId.length + ' 项招牌与 6 条通识，问到范围外不编，直接说答不上来，再给一条可走的路。' +
+              '<br><br>想让它什么都能答：接入一个 OpenAI 兼容接口即可，回答改为在线生成，断网自动回落本地。Key 只存本机浏览器。</p>' +
+              '<button class="ask-ai-open" id="ask-ai-open" type="button">接入大模型 <span>→</span></button>' +
             '</div>' +
           '</aside>' +
         '</div>' +
       '</div>';
     bindAsk();
     observeReveals(el);
+    aiBridgeCheck();
   }
 
   function bindAsk() {
     var body = $("#ask-body"), input = $("#ask-input"), send = $("#ask-send");
     if (!body) return;
-    askHistory = [];
-    body.innerHTML = "";
-    pushMsg("ai", "你好，我是非遗讲解员。关于河南非遗，你可以问我：什么是非遗、第一次来先看什么，或者直接点名一件展品，比如「钧瓷有什么特点」。");
+    askHistory = []; askTurns = 0; typingTimer = null;
+    updateTurns();
+    showEmpty();
+    setAskStatus();
+
+    function showEmpty() {
+      body.innerHTML =
+        '<div class="ask-empty">' +
+          '<h5>它认识这间展厅里的每一件东西</h5>' +
+          '<p>' + esc(aiEmptyCopy()) + '</p>' +
+          '<div class="ask-starters">' +
+            ASK_STARTERS.map(function (s) {
+              return '<button type="button" data-q="' + esc(s.q) + '"><b>' + s.q + '</b><i>' + s.d + '</i></button>';
+            }).join("") +
+          '</div>' +
+        '</div>';
+      $$(".ask-starters button", body).forEach(function (b) {
+        b.addEventListener("click", function () { ask(b.getAttribute("data-q")); });
+      });
+    }
 
     function ask(q) {
       var text = (q || "").trim();
       if (!text) return;
+      var empty = $(".ask-empty", body);
+      if (empty) body.innerHTML = "";
       pushMsg("user", text);
       input.value = "";
-      var online = (typeof askOnline !== "undefined") && askOnline && REMOTE_API && REMOTE_API.url && REMOTE_API.key;
-      if (!online) {
-        var think = pushMsg("ai", null, null, false, true);
+      askTurns++; updateTurns();
+
+      var cfg = aiCfg();
+      var think = pushMsg("ai", null, null, false, true);
+      if (cfg) {
+        askRemote(text, think);
+      } else {
         setTimeout(function () {
           var ans = matchAnswer(text);
           askHistory.push({ q: text, a: ans.a });
-          typeInto(think, ans.a, ans.src);
-        }, REDUCED ? 0 : 480);
-      } else {
-        var think2 = pushMsg("ai", null, null, false, true);
-        fetch(REMOTE_API.url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + REMOTE_API.key },
-          body: JSON.stringify({
-            model: REMOTE_API.model || "doubao-seed-1-6-250615",
-            messages: [{ role: "user", content: text }],
-            stream: false
-          })
-        }).then(function (r) { return r.json(); }).then(function (j) {
-          if (think2 && think2.parentNode) think2.parentNode.removeChild(think2);
-          var txt = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
-          askHistory.push({ q: text, a: txt || "" });
-          typeInto(think2, txt || JSON.stringify(j) || "（无返回内容）", "在线大模型 · " + (REMOTE_API.model || ""));
-        }).catch(function (e) {
-          if (think2 && think2.parentNode) think2.parentNode.removeChild(think2);
-          pushMsg("ai", "在线请求失败：" + e.message + "。file:// 直开会被浏览器拦截跨域，请本地起服务或部署到线上后使用（离线模式不受影响）。");
-        });
+          fillAnswer(think, ans);
+        }, REDUCED ? 0 : 460);
       }
     }
 
-    var askOnline = false;
-    var modeBtn = $("#ask-mode");
-    if (modeBtn) modeBtn.addEventListener("click", function () {
-      askOnline = !askOnline;
-      modeBtn.setAttribute("aria-pressed", String(askOnline));
-      var st = $("#ask-status");
-      if (st) {
-        st.innerHTML = askOnline
-          ? "<i></i>在线模式 · 大模型回答"
-          : "<i></i>内置知识库 · 离线模式";
-      }
-      if (askOnline && (!REMOTE_API || !REMOTE_API.key)) {
-        pushMsg("ai", "在线模式需要先在 app.js 顶部 REMOTE_API 填入 url 与 key（请勿提交到公开仓库）；当前仍由内置知识库回答。");
-        askOnline = false;
-        modeBtn.setAttribute("aria-pressed", "false");
-        if (st) st.innerHTML = "<i></i>内置知识库 · 离线模式";
-      }
-    });
+    askFn = ask;
+
     send.addEventListener("click", function () { ask(input.value); });
     input.addEventListener("keydown", function (ev) {
-      if (ev.key === "Enter") ask(input.value);
+      if (ev.key === "Enter") { ev.preventDefault(); ask(input.value); }
     });
-    $$("#ask-suggests button").forEach(function (b) {
-      b.addEventListener("click", function () { ask(b.textContent); });
+    var clearBtn = $("#ask-clear");
+    if (clearBtn) clearBtn.addEventListener("click", function () {
+      clearInterval(typingTimer);
+      askHistory = []; askTurns = 0; lastTopic = ""; updateTurns();
+      showEmpty();
     });
-    $$(".ask-hot li").forEach(function (li) {
+    /* ---- 接入大模型面板 ---- */
+    var sheet = $("#ask-ai"), msgEl = $("#ai-msg");
+    function say(t, cls) {
+      if (!msgEl) return;
+      msgEl.textContent = t;
+      msgEl.className = "ask-ai-msg" + (cls ? " " + cls : "");
+    }
+    function readForm() {
+      return {
+        url: ($("#ai-url") ? $("#ai-url").value : "").trim(),
+        model: ($("#ai-model") ? $("#ai-model").value : "").trim(),
+        key: ($("#ai-key") ? $("#ai-key").value : "").trim()
+      };
+    }
+    function openSheet() {
+      if (!sheet) return;
+      var cfg = aiCfg(), found = null;
+      if (cfg) AI_PROVIDERS.forEach(function (x) { if (x.url === cfg.url) found = x; });
+      var p = found || (cfg ? AI_PROVIDERS[4] : AI_PROVIDERS[0]);
+      $("#ai-prov").value = p.id;
+      $("#ai-url").value = cfg ? cfg.url : p.url;
+      $("#ai-model").value = cfg ? cfg.model : p.model;
+      $("#ai-key").value = cfg && !cfg.bridge ? cfg.key : "";
+      say(bridgeState ? "已检测到本地桥（" + (bridgeState.model || "") + "），优先走桥，无需填 Key" : "", bridgeState ? "ok" : "");
+      sheet.hidden = false;
+      setTimeout(function () {
+        var f = cfg ? $("#ai-key") : $("#ai-url");
+        if (f) f.focus({ preventScroll: true });
+      }, 60);
+    }
+    var gear = $("#ask-gear"), openBtn = $("#ask-ai-open");
+    if (gear) gear.addEventListener("click", openSheet);
+    if (openBtn) openBtn.addEventListener("click", openSheet);
+    if (sheet) sheet.addEventListener("click", function (ev) { if (ev.target === sheet) sheet.hidden = true; });
+    if (!askEscBound) {
+      askEscBound = true;
+      document.addEventListener("keydown", function (ev) {
+        var sh = $("#ask-ai");
+        if (ev.key === "Escape" && sh && !sh.hidden) sh.hidden = true;
+      });
+    }
+    var provSel = $("#ai-prov");
+    if (provSel) provSel.addEventListener("change", function () {
+      var id = this.value, p = null;
+      AI_PROVIDERS.forEach(function (x) { if (x.id === id) p = x; });
+      if (!p) return;
+      $("#ai-url").value = p.url;
+      $("#ai-model").value = p.model;
+      say("");
+    });
+    var testBtn = $("#ai-test");
+    if (testBtn) testBtn.addEventListener("click", function () {
+      var f = readForm();
+      if (!/^https?:\/\//.test(f.url) || !f.model || !f.key) return say("先把地址、模型、Key 填全", "bad");
+      say("连接中…", "");
+      aiProbe(f).then(function (sec) {
+        say("通了 · " + sec + "s", "ok");
+      }).catch(function (e) {
+        say("失败 · " + (e && e.message ? e.message : "网络错误"), "bad");
+      });
+    });
+    var saveBtn = $("#ai-save");
+    if (saveBtn) saveBtn.addEventListener("click", function () {
+      var f = readForm();
+      if (!/^https?:\/\//.test(f.url)) return say("接口地址要以 https:// 开头", "bad");
+      if (!f.model) return say("模型名没填", "bad");
+      if (!f.key) return say("API Key 没填", "bad");
+      aiPut({ url: f.url, model: f.model, key: f.key, at: Date.now() });
+      setAskStatus();
+      askHistory = []; askTurns = 0; updateTurns();
+      showEmpty();
+      sheet.hidden = true;
+      if (input) input.focus({ preventScroll: true });
+    });
+    var offBtn = $("#ai-off");
+    if (offBtn) offBtn.addEventListener("click", function () {
+      aiDrop();
+      setAskStatus();
+      askHistory = []; askTurns = 0; updateTurns();
+      showEmpty();
+      say("已断开，回到离线知识库", "ok");
+    });
+
+    $$(".ask-cat li", $("#view-ask")).forEach(function (li) {
       li.addEventListener("click", function () { ask(li.getAttribute("data-q")); });
     });
-    setTimeout(function () { input.focus(); }, 400);
+    setTimeout(function () { input.focus({ preventScroll: true }); }, 400);
   }
 
-  function pushMsg(role, text, src, type, thinking) {
+  function updateTurns() {
+    var t = $("#ask-turns");
+    if (t) t.innerHTML = askTurns + "<em>轮</em>";
+  }
+
+  function elMsg(role) {
     var body = $("#ask-body");
     if (!body) return null;
     var d = document.createElement("div");
     d.className = "msg " + role;
-    var who = role === "user" ? '<span class="who">你</span>' : '<span class="who">讲</span>';
-    var inner = thinking
-      ? '<span class="txt"><span class="think-dots"><i></i><i></i><i></i></span></span>'
-      : '<span class="txt">' + (text == null ? "" : esc(String(text))) + "</span>";
-    d.innerHTML = who + '<div class="bubble">' + inner + (src && !thinking ? '<div class="src">' + esc(src) + "</div>" : "") + "</div>";
+    d.innerHTML = '<span class="who">' + (role === "user" ? "你" : "讲") + '</span><div class="bubble"></div>';
     body.appendChild(d);
     body.scrollTop = body.scrollHeight;
     return d;
   }
 
-  /* 流式打字（AI 回答逐字显现，评审点名的流式体验） */
-  function typeInto(msgEl, text, src) {
-    if (!msgEl || !msgEl.parentNode) return;
-    var body = $("#ask-body");
-    var txtEl = $(".txt", msgEl);
-    var srcEl = src ? '<div class="src">' + esc(src) + "</div>" : "";
-    var srcWrap = $(".src", msgEl);
-    if (srcWrap) srcWrap.outerHTML = srcEl;
-    else if (srcEl) {
-      var b = $(".bubble", msgEl);
-      var div = document.createElement("div");
-      div.innerHTML = srcEl;
-      b.appendChild(div.firstChild);
+  function pushMsg(role, text, src, type, thinking) {
+    var d = elMsg(role);
+    if (!d) return null;
+    var b = $(".bubble", d);
+    if (thinking) {
+      b.innerHTML = '<span class="think-dots"><i></i><i></i><i></i></span><span class="think-tip">正在检索知识库</span>';
+    } else {
+      b.innerHTML = '<span class="txt">' + (text == null ? "" : esc(String(text))) + "</span>" +
+        (src ? '<div class="src">' + esc(src) + "</div>" : "");
     }
-    if (!txtEl) return;
+    var body = $("#ask-body");
+    if (body) body.scrollTop = body.scrollHeight;
+    return d;
+  }
+
+  function fillAnswer(d, ans) {
+    if (!d || !d.parentNode) return;
+    var b = $(".bubble", d);
+    b.classList.add("ans");
+    b.innerHTML = '<div class="ans-tag" hidden></div><div class="ans-txt"></div><div class="ans-foot" hidden></div>';
+    var tag = $(".ans-tag", b), txt = $(".ans-txt", b), foot = $(".ans-foot", b);
+    if (ans.tag) { tag.textContent = ans.tag; tag.hidden = false; }
+
+    typeInto(txt, ans.a, function () {
+      var relHtml = "";
+      if (ans.rel && ans.rel.length) {
+        relHtml = '<div class="ans-rel-l">顺着问下去</div><div class="ans-rel">' +
+          ans.rel.map(function (q) {
+            return '<button type="button" data-q="' + esc(q) + '">' + esc(q) + "</button>";
+          }).join("") + "</div>";
+      }
+      var goHtml = ans.itemId ? '<a class="ans-go" href="#/item/' + esc(ans.itemId) + '">看展品档案 <span>→</span></a>' : "";
+      foot.innerHTML = relHtml + goHtml + '<div class="src">' + esc(ans.src || "") + "</div>";
+      foot.hidden = false;
+      foot.addEventListener("click", function (ev) {
+        var btn = ev.target.closest(".ans-rel button");
+        if (btn && askFn) askFn(btn.getAttribute("data-q"));
+      });
+      var body = $("#ask-body");
+      if (body) body.scrollTop = body.scrollHeight;
+    });
+  }
+
+  /* 流式打字（AI 回答逐字显现） */
+  function typeInto(target, text, done) {
+    if (!target) return;
+    var body = $("#ask-body");
     if (REDUCED || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      txtEl.textContent = text;
+      target.textContent = text;
+      if (done) done();
       return;
     }
     var i = 0;
     clearInterval(typingTimer);
     typingTimer = setInterval(function () {
-      txtEl.textContent = text.slice(0, i);
+      target.textContent = text.slice(0, i);
       i += 2;
       if (body) body.scrollTop = body.scrollHeight;
-      if (i >= text.length) { clearInterval(typingTimer); txtEl.textContent = text; }
+      if (i >= text.length) {
+        clearInterval(typingTimer);
+        target.textContent = text;
+        if (done) done();
+      }
     }, 14);
   }
 
@@ -2640,6 +2879,9 @@ var G_W = 1440, G_H = 900, G_CX = 720, G_CY = 470;
     if (t.length <= 4 && lastTopic && !/^(什么是|哪些|河南|非遗|介绍|推荐)/.test(t)) return lastTopic + t;
     return t;
   }
+
+  function firstQ(q) { return String(q || "").replace(/[？?\s]+$/g, "").split(/[\s　]+/)[0]; }
+
   function matchAnswer(q) {
     var query = resolveAsk(q).replace(/^[？?\s]+|[？?\s]+$/g, "");
     var best = null, bestScore = 0;
@@ -2655,15 +2897,196 @@ var G_W = 1440, G_H = 900, G_CX = 720, G_CY = 470;
       });
       if (score > bestScore) { bestScore = score; best = k; }
     });
+
     if (best && bestScore >= 2) {
-      lastTopic = best.itemName || best.title || best.q || "";
-      var src = "来自内置知识库" + (best.itemName ? " · " + best.itemName + "条目" : " · 总览条目");
-      return { a: best.a, src: src };
+      lastTopic = best.itemName || best.q || "";
+      var rel = [];
+      if (best.itemId) {
+        KB_ALL.forEach(function (k) {
+          if (k.itemId === best.itemId && k.q !== best.q && rel.length < 2) rel.push(firstQ(k.q));
+        });
+        var self = null;
+        byId.forEach(function (x) { if (x.id === best.itemId) self = x; });
+        var sib = byId.filter(function (x) { return self && x.category === self.category && x.id !== self.id; });
+        if (sib.length) rel.push(sib[0].name + "有什么特点");
+      } else {
+        rel = ["河南有多少项国家级非遗", "第一次来，推荐先看什么", "这个展厅是怎么做出来的"];
+      }
+      return {
+        a: best.a,
+        tag: best.itemName ? "知识条目 · " + best.itemName : "通识 · 常问",
+        src: "内置知识库 · " + (best.itemName ? best.itemName + "条目" : "总览条目"),
+        rel: rel,
+        itemId: best.itemId || null
+      };
     }
     return {
-      a: "这个问题超出了我的内置知识库。你可以换个问法，或先试试「什么是非物质文化遗产」「推荐先看什么」。接入豆包/千问 API 后，这里将能回答任意问题。",
-      src: "内置知识库未命中 · 已提示升级路径"
+      a: "这条超出了内置知识库的收录范围，我不编。可以换个问法，或试试「什么是非物质文化遗产」「第一次来推荐先看什么」；右侧「它认识什么」里也列了全部 " + byId.length + " 项，点名字就能问。",
+      tag: "未命中 · 已如实说明",
+      src: "内置知识库 · 无匹配条目",
+      rel: ["什么是非物质文化遗产", "河南有多少项国家级非遗", "第一次来，推荐先看什么"],
+      itemId: null
     };
+  }
+
+  function setAskStatus() {
+    var cfg = aiCfg();
+    var st = $("#ask-status"), t = $("#ask-status-t"), net = $("#ask-net"), small = $(".ask-head small");
+    if (!st) return;
+    st.className = "status" + (cfg ? " on" : "");
+    if (t) t.textContent = cfg ? "在线 · " + aiLabel(cfg) : "离线知识库";
+    if (net) net.textContent = cfg ? "在线生成 · 提问会外发" : "本地检索 · 不出网";
+    if (small) small.textContent = cfg ? "在线大模型 · 本地库兜底" : "离线知识库 · 零上传";
+  }
+
+  function aiErrText(status, body) {
+    var raw = String(body || "");
+    try {
+      var j = JSON.parse(raw);
+      if (j && j.error && j.error.message) raw = j.error.message;
+      else if (j && j.message) raw = j.message;
+    } catch (e) {}
+    raw = raw.replace(/sk-[A-Za-z0-9_\-]+/g, "sk-***").replace(/\*{2,}[A-Za-z0-9\-]*/g, "***").replace(/\s+/g, " ").trim();
+    var map = {
+      400: "请求被拒（400）", 401: "Key 无效或未开通（401）", 403: "无权限（403）",
+      404: "接口地址不对（404）", 413: "请求过大（413）", 429: "触发限流（429）",
+      500: "服务端错误（500）", 502: "网关错误（502）", 503: "服务不可用（503）"
+    };
+    var head = map[status] || ("HTTP " + status);
+    if (status === 401 || status === 403 || status === 404) return head;
+    return head + (raw ? " · " + raw.slice(0, 46) : "");
+  }
+
+  function aiProbe(f) {
+    var t0 = Date.now();
+    if (bridgeState) {
+      return fetch(AI_BRIDGE + "/api/health").then(function (r) { return r.json(); }).then(function (j) {
+        if (!j || !j.ok) throw new Error(j && j.reason ? j.reason : "桥未就绪");
+        return ((Date.now() - t0) / 1000).toFixed(1);
+      });
+    }
+    var opts = {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + f.key },
+      body: JSON.stringify({ model: f.model, messages: [{ role: "user", content: "回复 ok" }], stream: false, max_tokens: 8 })
+    };
+    if (window.AbortController) {
+      var c = new AbortController();
+      opts.signal = c.signal;
+      setTimeout(function () { c.abort(); }, 15000);
+    }
+    return fetch(f.url, opts).then(function (r) {
+      if (!r.ok) {
+        return r.text().then(function (x) {
+          throw new Error(aiErrText(r.status, x));
+        });
+      }
+      return r.json();
+    }).then(function (j) {
+      if (!(j && j.choices && j.choices.length)) throw new Error("返回结构不兼容 OpenAI");
+      return ((Date.now() - t0) / 1000).toFixed(1);
+    });
+  }
+
+  function aiFallback(node, text, why) {
+    var ans = matchAnswer(text);
+    askHistory.push({ q: text, a: ans.a });
+    ans.tag = "在线未通 · 已回落离线";
+    ans.src = (ans.src || "内置知识库") + " · " + why;
+    fillAnswer(node, ans);
+  }
+
+  function askRemote(text, node) {
+    var cfg = aiCfg();
+    if (!cfg || !node || !node.parentNode) return;
+    var b = $(".bubble", node);
+    b.classList.add("ans");
+    b.innerHTML = '<div class="ans-tag"></div><div class="ans-txt"></div><div class="ans-foot" hidden></div>';
+    var tagEl = $(".ans-tag", b), txtEl = $(".ans-txt", b), foot = $(".ans-foot", b);
+    tagEl.textContent = "在线生成 · " + aiLabel(cfg);
+    var t0 = Date.now(), acc = "", done = false;
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var guard = setTimeout(function () { if (ctrl) ctrl.abort(); }, 40000);
+
+    function scrollBody() {
+      var bd = $("#ask-body");
+      if (bd) bd.scrollTop = bd.scrollHeight;
+    }
+
+    function finish(full, err) {
+      if (done) return;
+      done = true;
+      clearTimeout(guard);
+      var out = String(full || acc || "").trim();
+      if (err || !out) { aiFallback(node, text, err || "空返回"); return; }
+      askHistory.push({ q: text, a: out });
+      var hit = matchAnswer(text);
+      if (hit.itemId) byId.forEach(function (x) { if (x.id === hit.itemId) lastTopic = x.name; });
+      txtEl.textContent = out;
+      var rel = (hit.rel || []).slice(0, 3);
+      foot.innerHTML =
+        (rel.length ? '<div class="ans-rel-l">顺着问下去</div><div class="ans-rel">' +
+          rel.map(function (q) { return '<button type="button" data-q="' + esc(q) + '">' + esc(q) + '</button>'; }).join("") + '</div>' : "") +
+        (hit.itemId ? '<a class="ans-go" href="#/item/' + esc(hit.itemId) + '">看展品档案 <span>→</span></a>' : "") +
+        '<div class="src">' + esc("在线生成 · " + aiLabel(cfg) + " · " + ((Date.now() - t0) / 1000).toFixed(1) + "s") + '</div>';
+      foot.hidden = false;
+      foot.addEventListener("click", function (ev) {
+        var btn = ev.target.closest(".ans-rel button");
+        if (btn && askFn) askFn(btn.getAttribute("data-q"));
+      });
+      scrollBody();
+    }
+
+    var headers = { "Content-Type": "application/json" };
+    if (!cfg.bridge) headers.Authorization = "Bearer " + cfg.key;
+    var opts = {
+      method: "POST",
+      headers: headers,
+      body: JSON.stringify({ model: cfg.model, messages: aiMessages(text), stream: true, temperature: 0.6, max_tokens: 700 })
+    };
+    if (ctrl) opts.signal = ctrl.signal;
+
+    fetch(cfg.url, opts).then(function (r) {
+      if (!r.ok) {
+        return r.text().then(function (x) {
+          throw new Error(aiErrText(r.status, x));
+        });
+      }
+      if (!r.body || !r.body.getReader) {
+        return r.json().then(function (j) {
+          var m = j && j.choices && j.choices[0] && (j.choices[0].message || {}).content;
+          return m || "";
+        });
+      }
+      var reader = r.body.getReader(), dec = new TextDecoder("utf-8"), buf = "";
+      function pump() {
+        return reader.read().then(function (res) {
+          if (res.done) return acc;
+          buf += dec.decode(res.value, { stream: true });
+          var lines = buf.split("\n");
+          buf = lines.pop();
+          lines.forEach(function (line) {
+            line = line.trim();
+            if (line.indexOf("data:") !== 0) return;
+            var pay = line.slice(5).trim();
+            if (!pay || pay === "[DONE]") return;
+            try {
+              var j = JSON.parse(pay);
+              var d = j.choices && j.choices[0] && j.choices[0].delta;
+              if (d && d.content) { acc += d.content; txtEl.textContent = acc; scrollBody(); }
+            } catch (e) {}
+          });
+          return pump();
+        });
+      }
+      return pump();
+    }).then(function (full) {
+      finish(typeof full === "string" ? full : acc);
+    }).catch(function (e) {
+      var msg = (e && e.name === "AbortError") ? "请求超时（40s）"
+        : (e && e.name === "TypeError" ? "网络不通或接口拒绝跨域" : (e && e.message ? e.message : "网络错误"));
+      finish("", msg);
+    });
   }
 
   /* ================= IMMERSE ================= */

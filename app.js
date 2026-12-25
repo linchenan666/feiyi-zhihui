@@ -2072,6 +2072,26 @@ var G_W = 1440, G_H = 900, G_CX = 720, G_CY = 470;
 
   function renderGraph() {
     var el = $("#view-graph");
+    var twHTML = (function () {
+      var out = "", seed = 20261224;
+      function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+      for (var i = 0; i < 30; i++) {
+        var x = (rnd() * 97 + 1.5).toFixed(2);
+        var y = (rnd() * 94 + 1.5).toFixed(2);
+        var r = rnd();
+        var sz = (r < 0.1 ? 3.4 : (r < 0.32 ? 2.4 : (r < 0.66 ? 1.9 : 1.4))).toFixed(1);
+        var dx = ((rnd() * 2 - 1) * 54).toFixed(1);
+        var dy = ((rnd() * 2 - 1) * 38).toFixed(1);
+        var du = (34 + rnd() * 30).toFixed(1);
+        var dt = (4.6 + rnd() * 5.8).toFixed(1);
+        var de1 = (-rnd() * 64).toFixed(1);
+        var de2 = (-rnd() * 10).toFixed(1);
+        out += '<i class="gx-tw' + (rnd() < 0.34 ? " warm" : "") + '" style="left:' + x + '%;top:' + y +
+          '%;width:' + sz + 'px;height:' + sz + 'px;--dx:' + dx + 'px;--dy:' + dy + 'px;' +
+          'animation-duration:' + du + 's,' + dt + 's;animation-delay:' + de1 + 's,' + de2 + 's"></i>';
+      }
+      return out;
+    })();
     el.innerHTML =
       '<div class="section-wrap graph-view">' +
         '<div class="section-head rv">' +
@@ -2080,6 +2100,12 @@ var G_W = 1440, G_H = 900, G_CX = 720, G_CY = 470;
           '<p class="section-sub">六门类为宿、二十五项为星、十三地为刻度——悬停任意节点看它牵动谁，点击星点进入详情。</p>' +
         '</div>' +
         '<div class="graph-stage rv" style="--d:.1s" id="graph-stage">' +
+          '<div class="graph-fx" aria-hidden="true">' +
+            '<i class="gx-glow"></i><i class="gx-neb"></i><i class="gx-neb gx-neb2"></i>' +
+            '<i class="gx-band"></i><i class="gx-star gx-s1"></i><i class="gx-star gx-s2"></i>' +
+            '<i class="gx-meteor"></i>' +
+            twHTML +
+          '</div>' +
           '<div class="graph-bar">' +
             '<div class="graph-legend">' +
               cats.map(function (c) {
@@ -2109,10 +2135,23 @@ var G_W = 1440, G_H = 900, G_CX = 720, G_CY = 470;
         '</div>' +
       '</div>';
     drawGraph();
+    bindGraphIdle();
     observeReveals(el);
   }
 
   var _graphCache = null;
+
+  /* 图谱离屏即暂停全部动画，避免非当前视图持续耗电 */
+  var _graphIO = null;
+  function bindGraphIdle() {
+    var stage = $("#graph-stage");
+    if (!stage || !("IntersectionObserver" in window)) return;
+    if (_graphIO) _graphIO.disconnect();
+    _graphIO = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { e.target.classList.toggle("is-idle", !e.isIntersecting); });
+    }, { threshold: 0 });
+    _graphIO.observe(stage);
+  }
 
   function drawGraph() {
     var stage = $("#graph-stage");
